@@ -1,0 +1,6 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": { "lib": ["ESNext", "DOM", "DOM.Iterable"] },
+	"include": ["src"],
+	"references": [{ "path": "../../packages/shared" }, { "path": "../api" }]
+}
