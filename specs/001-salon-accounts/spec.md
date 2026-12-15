@@ -1,6 +1,6 @@
 # 001 — Salon accounts and login
 
-- **Status:** Approved
+- **Status:** Done
 - **Owner approval:** 2026-12-16 (PR #23)
 - **Depends on:** 000
 
