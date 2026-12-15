@@ -1,2 +1,9 @@
-// Placeholder so the type checker has a file to check. Replaced by its first real task.
-export const packageName = "@ritchie/db";
+export {
+	closeDb,
+	createDb,
+	type Db,
+	type DbOptions,
+	DEFAULT_IDLE_TIMEOUT_MS,
+	ping,
+} from "./client.ts";
+export * as schema from "./schema.ts";
