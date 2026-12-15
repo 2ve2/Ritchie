@@ -44,6 +44,7 @@ Package names use the `@ritchie/` scope: `@ritchie/api`, `@ritchie/web`, `@ritch
 | Runtime and package manager | Bun, pinned via `packageManager` in `package.json` and by the flake | One tool for install, run, test, and bundling. |
 | Nix | `flake.nix` on `nixos-unstable`, `devShells.default` with Bun, Lefthook, the PostgreSQL client (`psql`), and `nixfmt` | Same versions on the laptop and in CI. Biome comes from `package.json`, not Nix, so the editor, hooks, and CI share one version. |
 | Database driver | Drizzle with `@neondatabase/serverless` in WebSocket mode (`drizzle-orm/neon-serverless`, `Pool`) | Owner decision: Neon's own driver. WebSocket mode, not HTTP mode, because HTTP mode has no interactive transactions, and booking (spec 005) needs them to prevent double bookings. |
+| Neon compute budget | The `Pool` closes idle connections after a few seconds (`idleTimeoutMillis`), sets no keep-alive pings, and nothing in the codebase queries the database on a timer | The Free plan bills active compute (100 CU-hours per project per month) and suspends after 5 minutes without activity. Open idle connections, pings, and polling would keep it awake. See NFR-6. |
 | Local driver target | `createDb()` reads `NEON_LOCAL_PROXY`; when set, it points the driver's WebSocket and fetch endpoints at a local Neon proxy container (the setup in Drizzle's "Neon local" guide) | One code path for local and Neon; no driver switch by environment. |
 | Migrations | `drizzle-kit generate` produces SQL files that are committed and reviewed; `drizzle-kit migrate` applies them | Reviewable, repeatable. `drizzle-kit push` is never used against shared databases. |
 | Local PostgreSQL | `compose.yaml` with PostgreSQL 17, an init script creating `ritchie_dev` and `ritchie_test`, and a Neon proxy container in front of it | Matches Neon's major version; tests never touch dev data. |
@@ -108,6 +109,13 @@ Tests read `TEST_DATABASE_URL`.
 | `drizzle-kit migrate` talks to the database with its own connection, not our runtime driver | T5 checks migrations apply both locally and against a Neon branch. |
 | No migrations exist until spec 001, so the migration pipeline is untested | `db:migrate` must succeed against an empty migrations folder; the first real migration in 001 proves the full path. |
 | Branch protection unavailable on the current GitHub plan | See repo settings above. |
+
+## Parked for later specs
+
+Ideas raised during this review that belong to later specs. Not decided yet.
+
+- **MiftahDB (SQLite key-value on the server's disk)** for high-churn data that is cheap to lose or rebuild: WhatsApp rate-limit counters, Baileys session keys, processed-message dedup, short-lived caches. Keeps that traffic off Neon (NFR-6). Business data stays in Neon. Needs a Docker volume and works on a single server only. Decide in the WhatsApp spec, after checking the library's maintenance status.
+- **Reminders without polling.** The reminders spec must schedule jobs without querying Neon every minute (NFR-6).
 
 ## Testing
 
