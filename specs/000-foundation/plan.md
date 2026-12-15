@@ -26,7 +26,7 @@ Versions below were current on 2026-12-15 and are pinned in the lockfiles when e
 │   └── shared/              # Zod schemas and types used by both apps
 ├── specs/
 ├── .github/                 # workflows, PR template, issue templates
-├── compose.yaml             # local PostgreSQL (dev + test databases)
+├── compose.yaml             # local PostgreSQL (dev + test) behind a Neon proxy
 ├── Dockerfile
 ├── flake.nix / flake.lock
 ├── lefthook.yml
@@ -43,9 +43,10 @@ Package names use the `@ritchie/` scope: `@ritchie/api`, `@ritchie/web`, `@ritch
 |------|--------|-----|
 | Runtime and package manager | Bun, pinned via `packageManager` in `package.json` and by the flake | One tool for install, run, test, and bundling. |
 | Nix | `flake.nix` on `nixos-unstable`, `devShells.default` with Bun, Lefthook, the PostgreSQL client (`psql`), and `nixfmt` | Same versions on the laptop and in CI. Biome comes from `package.json`, not Nix, so the editor, hooks, and CI share one version. |
-| Database driver | Drizzle with `postgres` (postgres.js) over TCP | Works with local PostgreSQL and Neon unchanged. Neon's HTTP driver is meant for serverless, and we run a long-lived server. |
+| Database driver | Drizzle with `@neondatabase/serverless` in WebSocket mode (`drizzle-orm/neon-serverless`, `Pool`) | Owner decision: Neon's own driver. WebSocket mode, not HTTP mode, because HTTP mode has no interactive transactions, and booking (spec 005) needs them to prevent double bookings. |
+| Local driver target | `createDb()` reads `NEON_LOCAL_PROXY`; when set, it points the driver's WebSocket and fetch endpoints at a local Neon proxy container (the setup in Drizzle's "Neon local" guide) | One code path for local and Neon; no driver switch by environment. |
 | Migrations | `drizzle-kit generate` produces SQL files that are committed and reviewed; `drizzle-kit migrate` applies them | Reviewable, repeatable. `drizzle-kit push` is never used against shared databases. |
-| Local PostgreSQL | `compose.yaml` with PostgreSQL 17 and an init script creating `ritchie_dev` and `ritchie_test` | Matches Neon's major version; tests never touch dev data. |
+| Local PostgreSQL | `compose.yaml` with PostgreSQL 17, an init script creating `ritchie_dev` and `ritchie_test`, and a Neon proxy container in front of it | Matches Neon's major version; tests never touch dev data. |
 | Format and lint | Biome, one root `biome.json` | Owner decision. |
 | Types | `tsconfig.base.json` with `strict`, `noUncheckedIndexedAccess`, project references; `tsc -b` for type checks | Catches errors across package boundaries. |
 | Tests | `bun test`; API tests call `app.request()` directly; database tests use `ritchie_test` | No server or port needed for API tests. |
@@ -56,7 +57,7 @@ Package names use the `@ritchie/` scope: `@ritchie/api`, `@ritchie/web`, `@ritch
 | Production serving | API serves `apps/web/dist` with `serveStatic`; non-`/api` misses fall back to `index.html` | One server, one image (owner decision). |
 | Container | Multi-stage Dockerfile on the official `oven/bun` image at the pinned Bun version; non-root; `HEALTHCHECK` hitting `/api/health` | Simple on any VPS. A Nix-built image can replace it later if the server runs NixOS. |
 | Git hooks | Lefthook: `pre-commit` runs Biome on staged files; `commit-msg` runs `scripts/check-commit-msg.ts` | The commit check is a small Bun script that CI reuses, so local and CI rules match. |
-| CI | GitHub Actions: install Nix, cache the Nix store, run every step inside `nix develop`; a PostgreSQL 17 service container for tests | Owner decision: CI uses the flake. |
+| CI | GitHub Actions: install Nix, cache the Nix store, run every step inside `nix develop`; PostgreSQL 17 and Neon proxy service containers for tests | Owner decision: CI uses the flake. |
 
 ## Interfaces
 
@@ -85,6 +86,7 @@ Environment variables (API):
 | Name | Required | Example |
 |------|----------|---------|
 | `DATABASE_URL` | yes | `postgres://ritchie:ritchie@localhost:5432/ritchie_dev` |
+| `NEON_LOCAL_PROXY` | no; set only for local dev and tests | `localhost:4444` |
 | `PORT` | no, default `3000` | `3000` |
 | `NODE_ENV` | no, default `development` | `production` |
 
@@ -102,6 +104,8 @@ Tests read `TEST_DATABASE_URL`.
 |------|------------|
 | Nix in CI is slow on a cold cache | Cache the Nix store; the flake keeps the dev shell small. |
 | Bun version drift between flake, `packageManager`, and Docker | A CI step compares the three and fails on mismatch. |
+| The local Neon proxy is a community image, not an official Neon product | Pin its image digest. T5 proves the driver works through it (queries and a transaction); if it does not, stop and bring options back to the owner. |
+| `drizzle-kit migrate` talks to the database with its own connection, not our runtime driver | T5 checks migrations apply both locally and against a Neon branch. |
 | No migrations exist until spec 001, so the migration pipeline is untested | `db:migrate` must succeed against an empty migrations folder; the first real migration in 001 proves the full path. |
 | Branch protection unavailable on the current GitHub plan | See repo settings above. |
 

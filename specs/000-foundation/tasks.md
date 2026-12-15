@@ -83,15 +83,16 @@ Done when:
 
 Scope:
 
-- `compose.yaml` with PostgreSQL 17, a named volume, a health check, and an init script creating `ritchie_dev` and `ritchie_test`.
-- `@ritchie/db`: `createDb(url)` returning a Drizzle client over postgres.js, a `ping(db)` helper, an empty `schema.ts`, `drizzle.config.ts`, and root `db:generate` / `db:migrate` scripts.
-- CI: add a PostgreSQL 17 service container and `TEST_DATABASE_URL`.
-- Tests: `ping` succeeds against `ritchie_test`.
+- `compose.yaml` with PostgreSQL 17 (named volume, health check, init script creating `ritchie_dev` and `ritchie_test`) and a pinned local Neon proxy container in front of it.
+- `@ritchie/db`: `createDb({ url, localProxy })` returning a Drizzle client over `@neondatabase/serverless` (`Pool`, WebSocket mode), a `ping(db)` helper, an empty `schema.ts`, `drizzle.config.ts`, and root `db:generate` / `db:migrate` scripts.
+- CI: add PostgreSQL 17 and Neon proxy service containers, `TEST_DATABASE_URL`, and `NEON_LOCAL_PROXY`.
+- Tests: `ping` succeeds against `ritchie_test`; a transaction that throws is rolled back.
 
 Done when:
 
 - [ ] `docker compose up -d db && bun run db:migrate` succeeds on a fresh volume.
 - [ ] DB tests pass locally and in CI.
+- [ ] `ping` and `db:migrate` also succeed against a Neon branch (owner provides the connection string; it is never committed).
 
 ## T6 — API app
 
