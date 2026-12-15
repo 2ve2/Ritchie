@@ -32,4 +32,4 @@ Branch + PR     one PR per issue, "Closes #N", rebase-merged into main
 
 | # | Spec | Status |
 |---|------|--------|
-| 000 | [Foundation](000-foundation/spec.md) | In review |
+| 000 | [Foundation](000-foundation/spec.md) | Approved, in progress |

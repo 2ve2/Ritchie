@@ -1,7 +1,7 @@
 # 000 — Foundation
 
-- **Status:** In review
-- **Owner approval:** pending
+- **Status:** Approved
+- **Owner approval:** 2026-12-15 (PR #1)
 - **Depends on:** —
 
 ## Problem
