@@ -33,3 +33,4 @@ Branch + PR     one PR per issue, "Closes #N", rebase-merged into main
 | # | Spec | Status |
 |---|------|--------|
 | 000 | [Foundation](000-foundation/spec.md) | Done |
+| 001 | [Salon accounts and login](001-salon-accounts/spec.md) | In review |
