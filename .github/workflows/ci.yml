@@ -22,8 +22,17 @@ jobs:
     name: Lint, types, tests
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      # Same values as .env.example: the compose.yaml database behind the local Neon proxy.
+      DATABASE_URL: postgres://ritchie:ritchie@db.localtest.me:5432/ritchie_dev
+      TEST_DATABASE_URL: postgres://ritchie:ritchie@db.localtest.me:5432/ritchie_test
+      NEON_LOCAL_PROXY: db.localtest.me:4444
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Start PostgreSQL and the local Neon proxy
+        shell: bash
+        run: docker compose up -d --wait
 
       - uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
         with:
@@ -56,6 +65,9 @@ jobs:
 
       - name: Type check
         run: bun run typecheck
+
+      - name: Apply migrations
+        run: bun run db:migrate
 
       - name: Test
         run: bun run test
