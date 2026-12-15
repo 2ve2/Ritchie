@@ -3,7 +3,6 @@ import { apiError, passwordSchema } from "@ritchie/shared";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { validator } from "hono/validator";
 import { z } from "zod";
 import { hashPassword, verifyPassword } from "../accounts/password.ts";
 import type { LoginLimiter } from "../auth/login-limiter.ts";
@@ -15,6 +14,7 @@ import {
 	isSalonActive,
 	SESSION_COOKIE,
 } from "../auth/session.ts";
+import { jsonBody } from "../validate.ts";
 
 export type AuthDeps = {
 	db: Db;
@@ -33,25 +33,9 @@ const changePasswordBody = z.object({
 /** Compared against when the username does not exist, so both cases take as long. */
 const DUMMY_HASH = await hashPassword("not-a-real-password-just-timing");
 
-function json<T extends z.ZodType>(schema: T) {
-	return validator("json", (value, c) => {
-		const result = schema.safeParse(value);
-		if (!result.success) {
-			return c.json(
-				apiError(
-					"invalid_body",
-					result.error.issues.map((i) => i.message).join("; "),
-				),
-				400,
-			);
-		}
-		return result.data as z.infer<T>;
-	});
-}
-
 export function authRoutes({ db, now, limiter, secureCookies }: AuthDeps) {
 	return new Hono<AuthEnv>()
-		.post("/login", json(loginBody), async (c) => {
+		.post("/login", jsonBody(loginBody), async (c) => {
 			const { password } = c.req.valid("json");
 			const username = c.req.valid("json").username.trim().toLowerCase();
 			const at = now();
@@ -135,7 +119,7 @@ export function authRoutes({ db, now, limiter, secureCookies }: AuthDeps) {
 		.post(
 			"/password",
 			requireAuth(db, now),
-			json(changePasswordBody),
+			jsonBody(changePasswordBody),
 			async (c) => {
 				const { user, sessionId } = c.get("auth");
 				const { currentPassword, newPassword } = c.req.valid("json");
