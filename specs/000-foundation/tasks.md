@@ -79,14 +79,15 @@ Done when:
 - **Issue:** #
 - **Branch:** `feat/000-db-package`
 - **Depends on:** T4
-- **Covers:** FR-3, FR-5
+- **Covers:** FR-3, FR-5, NFR-6
 
 Scope:
 
 - `compose.yaml` with PostgreSQL 17 (named volume, health check, init script creating `ritchie_dev` and `ritchie_test`) and a pinned local Neon proxy container in front of it.
 - `@ritchie/db`: `createDb({ url, localProxy })` returning a Drizzle client over `@neondatabase/serverless` (`Pool`, WebSocket mode), a `ping(db)` helper, an empty `schema.ts`, `drizzle.config.ts`, and root `db:generate` / `db:migrate` scripts.
 - CI: add PostgreSQL 17 and Neon proxy service containers, `TEST_DATABASE_URL`, and `NEON_LOCAL_PROXY`.
-- Tests: `ping` succeeds against `ritchie_test`; a transaction that throws is rolled back.
+- `Pool` closes idle connections after a few seconds and sends no keep-alive pings (NFR-6).
+- Tests: `ping` succeeds against `ritchie_test`; a transaction that throws is rolled back; after a query and a short wait, the pool holds no open connections.
 
 Done when:
 

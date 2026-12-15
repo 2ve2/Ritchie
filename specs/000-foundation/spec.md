@@ -55,6 +55,7 @@ The repository is empty. Every later feature (salon accounts, WhatsApp, the assi
 - **NFR-3 Fast feedback.** The full local check (`bun run check`) finishes in under a minute on a warm cache.
 - **NFR-4 No secrets in Git or in the Nix store.** Only `.env.example` is committed.
 - **NFR-5 Linear history.** PRs merge with rebase-and-merge, so every commit on `main` must be clean and pass the commit check on its own.
+- **NFR-6 Neon compute budget.** The app must let Neon scale to zero when there is no real traffic: idle database connections close within seconds, nothing pings the database, and no code queries it on a timer. This rule applies to every later spec.
 
 ## Acceptance criteria
 
@@ -82,6 +83,7 @@ None. All questions below were answered by the owner on 2026-12-15.
 - 2026-12-15 — PRs merge with rebase-and-merge.
 - 2026-12-15 — Local PostgreSQL (Docker) for development and tests; Neon for staging and production.
 - 2026-12-15 — Drizzle uses Neon's own serverless driver (`@neondatabase/serverless`), not a generic Postgres driver. Locally it reaches PostgreSQL through a Neon proxy container.
+- 2026-12-15 — WebSocket mode (`Pool`) over HTTP mode, because transactions are needed. The owner is on Neon's Free plan, so NFR-6 keeps compute usage equal to HTTP mode.
 - 2026-12-15 — CI runs through the Nix flake.
 - 2026-12-15 — One server serves both the API and the built web app. Chosen by the implementer as the simplest option; easy to split later.
 - 2026-12-15 — Production runs on a VPS with Docker, because WhatsApp sessions (Baileys) need an always-on process.
