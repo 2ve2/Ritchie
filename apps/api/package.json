@@ -6,6 +6,9 @@
 	"exports": {
 		".": "./src/app.ts"
 	},
+	"scripts": {
+		"dev": "bun --watch --env-file=../../.env src/index.ts"
+	},
 	"dependencies": {
 		"@ritchie/db": "workspace:*",
 		"@ritchie/shared": "workspace:*",
