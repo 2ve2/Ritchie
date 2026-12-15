@@ -1,0 +1,5 @@
+# Secret scanning on commit. The owner's global pre-commit hook runs
+# gitleaks when this file exists; CI can run the same config.
+
+[extend]
+useDefault = true
