@@ -41,7 +41,7 @@ export function createDb({
 		console.error("database pool error:", error.message);
 	});
 
-	return drizzle({ client: pool, schema });
+	return drizzle({ client: pool, schema, casing: "snake_case" });
 }
 
 export type Db = ReturnType<typeof createDb>;

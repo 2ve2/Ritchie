@@ -4,12 +4,8 @@
  *
  *   bun run db:migrate        # from the repo root; reads .env
  */
-import { existsSync } from "node:fs";
-import { join } from "node:path";
-import { migrate } from "drizzle-orm/neon-serverless/migrator";
 import { closeDb, createDb } from "./client.ts";
-
-const migrationsFolder = join(import.meta.dir, "..", "migrations");
+import { runMigrations } from "./migrations.ts";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -17,14 +13,9 @@ if (!url) {
 	process.exit(1);
 }
 
-if (!existsSync(join(migrationsFolder, "meta", "_journal.json"))) {
-	console.log("✓ no migrations yet; nothing to apply");
-	process.exit(0);
-}
-
 const db = createDb({ url, localProxy: process.env.NEON_LOCAL_PROXY });
 try {
-	await migrate(db, { migrationsFolder });
+	await runMigrations(db);
 	console.log("✓ migrations applied");
 } finally {
 	await closeDb(db);

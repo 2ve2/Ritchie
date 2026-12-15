@@ -6,4 +6,5 @@ export {
 	DEFAULT_IDLE_TIMEOUT_MS,
 	ping,
 } from "./client.ts";
-export * as schema from "./schema.ts";
+export { runMigrations } from "./migrations.ts";
+export * from "./schema.ts";

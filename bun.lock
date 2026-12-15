@@ -53,6 +53,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@neondatabase/serverless": "1.2.2",
+        "@ritchie/shared": "workspace:*",
         "drizzle-orm": "0.45.4",
       },
       "devDependencies": {
