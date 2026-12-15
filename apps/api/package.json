@@ -4,6 +4,12 @@
 	"private": true,
 	"type": "module",
 	"exports": {
-		".": "./src/index.ts"
+		".": "./src/app.ts"
+	},
+	"dependencies": {
+		"@ritchie/db": "workspace:*",
+		"@ritchie/shared": "workspace:*",
+		"hono": "4.13.23",
+		"zod": "4.6.7"
 	}
 }
