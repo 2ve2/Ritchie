@@ -1,0 +1,171 @@
+# 000 — Foundation: tasks
+
+Each task is one GitHub Issue and one PR. Tasks are listed in dependency order. Issue numbers are filled in after this spec merges.
+
+## T1 — Workspace scaffold
+
+- **Issue:** #
+- **Branch:** `chore/000-workspace-scaffold`
+- **Depends on:** —
+- **Covers:** FR-1, NFR-2
+
+Scope:
+
+- Root `package.json` with Bun workspaces (`apps/*`, `packages/*`), `packageManager` pin, and root scripts (`check`, `lint`, `format`, `typecheck`, `test`).
+- `tsconfig.base.json` (strict) and project references.
+- Empty `@ritchie/api`, `@ritchie/web`, `@ritchie/db`, `@ritchie/shared` packages, each with a `tsconfig.json` and a placeholder export so `tsc -b` has something to check.
+- `biome.json`, `.editorconfig`, `.gitignore`, `.env.example` (empty for now).
+- `.github/pull_request_template.md` and issue templates (task, bug), so every later PR uses them.
+
+Done when:
+
+- [ ] `bun install && bun run check` passes on a clean clone.
+
+## T2 — Nix flake dev shell
+
+- **Issue:** #
+- **Branch:** `chore/000-nix-flake`
+- **Depends on:** T1
+- **Covers:** FR-2, NFR-1, NFR-4
+
+Scope:
+
+- `flake.nix` and `flake.lock` on `nixos-unstable`; `devShells.default` with Bun, Lefthook, the PostgreSQL client, and `nixfmt`; `formatter` output.
+- `.envrc` with `use flake` for direnv users (optional to use, committed for convenience).
+
+Done when:
+
+- [ ] `nix develop -c bun --version` prints the version pinned in `packageManager`.
+- [ ] `nix flake check` passes.
+
+## T3 — Commit rules and git hooks
+
+- **Issue:** #
+- **Branch:** `chore/000-commit-rules`
+- **Depends on:** T2
+- **Covers:** FR-11, AC-6
+
+Scope:
+
+- `scripts/check-commit-msg.ts`: validates a Conventional Commit header (types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`; optional scope; header ≤ 72 chars). Accepts a message file path (for the hook) or a commit range (for CI).
+- Tests for the script with a table of good and bad messages.
+- `lefthook.yml`: `pre-commit` runs Biome on staged files; `commit-msg` runs the script. Hooks install on `bun install` via a `prepare` script.
+
+Done when:
+
+- [ ] AC-6 holds.
+- [ ] Script tests pass.
+
+## T4 — CI baseline
+
+- **Issue:** #
+- **Branch:** `ci/000-baseline`
+- **Depends on:** T3
+- **Covers:** FR-12 (partly), NFR-1, AC-7
+
+Scope:
+
+- `.github/workflows/ci.yml` on `pull_request` and `push` to `main`: install Nix, cache the store, then inside `nix develop`: `bun install --frozen-lockfile`, `biome ci`, `tsc -b`, `bun test`.
+- Commit check job: runs `check-commit-msg.ts` over every commit in the PR range.
+- Version check: Bun version from the flake equals the `packageManager` pin.
+
+Done when:
+
+- [ ] CI is green on this PR.
+- [ ] A throwaway commit `fixed stuff` on a test branch makes CI fail (AC-7), then is removed.
+
+## T5 — Database package and local PostgreSQL
+
+- **Issue:** #
+- **Branch:** `feat/000-db-package`
+- **Depends on:** T4
+- **Covers:** FR-3, FR-5
+
+Scope:
+
+- `compose.yaml` with PostgreSQL 17, a named volume, a health check, and an init script creating `ritchie_dev` and `ritchie_test`.
+- `@ritchie/db`: `createDb(url)` returning a Drizzle client over postgres.js, a `ping(db)` helper, an empty `schema.ts`, `drizzle.config.ts`, and root `db:generate` / `db:migrate` scripts.
+- CI: add a PostgreSQL 17 service container and `TEST_DATABASE_URL`.
+- Tests: `ping` succeeds against `ritchie_test`.
+
+Done when:
+
+- [ ] `docker compose up -d db && bun run db:migrate` succeeds on a fresh volume.
+- [ ] DB tests pass locally and in CI.
+
+## T6 — API app
+
+- **Issue:** #
+- **Branch:** `feat/000-api-app`
+- **Depends on:** T5
+- **Covers:** FR-4, FR-6, AC-2 (API side), AC-3
+
+Scope:
+
+- `env.ts`: Zod schema for `DATABASE_URL`, `PORT`, `NODE_ENV`; on failure, print every issue and exit 1.
+- `app.ts`: Hono app with request logging, `onError` returning the shared error shape, `notFound` for `/api/*`, routes `/api/health` and `/api/ready`; exports `AppType`.
+- `index.ts`: starts `Bun.serve`.
+- Error shape schema lives in `@ritchie/shared`.
+- `.env.example` lists every variable.
+- Tests listed in the plan's Testing section.
+
+Done when:
+
+- [ ] AC-3 holds.
+- [ ] `/api/ready` returns 200 with the database up and 503 with it down.
+
+## T7 — Web app
+
+- **Issue:** #
+- **Branch:** `feat/000-web-app`
+- **Depends on:** T6
+- **Covers:** FR-7, FR-8, AC-1, AC-2 (web side), AC-5
+
+Scope:
+
+- Vite + React + TypeScript; TanStack Router (file-based routes); Tailwind CSS; shadcn/ui initialised with its base components only.
+- `<html dir="rtl" lang="ar">`; components use logical utilities (`ms-*`, `pe-*`, `start-*`), never `ml-*`, `pr-*`, `left-*`.
+- `lib/api.ts` with `hc<AppType>("/")`; status page showing API and database state, refreshing every few seconds.
+- Vite dev proxy `/api` → `:3000`; root `bun run dev` starts API and web together.
+
+Done when:
+
+- [ ] AC-1, AC-2, and AC-5 hold.
+
+## T8 — Production serving and Docker image
+
+- **Issue:** #
+- **Branch:** `feat/000-docker-image`
+- **Depends on:** T7
+- **Covers:** FR-9, FR-10, AC-8
+
+Scope:
+
+- API serves `apps/web/dist` when `NODE_ENV=production`, with `index.html` fallback for non-`/api` paths.
+- Multi-stage `Dockerfile` on `oven/bun` at the pinned version; `.dockerignore`; non-root user; `HEALTHCHECK`.
+- CI job: build the image, run it against the PostgreSQL service, check `/api/health`, `/`, and `/settings`.
+- Extend the version check to the Dockerfile's Bun tag.
+
+Done when:
+
+- [ ] AC-8 holds locally and in CI.
+
+## T9 — Repo docs and settings
+
+- **Issue:** #
+- **Branch:** `docs/000-repo-docs`
+- **Depends on:** T8
+- **Covers:** FR-13, AC-9, AC-10
+
+Scope:
+
+- `README.md` quick start (the AC-1 commands, nothing more).
+- `CONTRIBUTING.md`: spec workflow (links `specs/README.md`), branch names, Conventional Commits, PR rules, rebase-and-merge.
+- `AGENTS.md` with repo conventions for coding agents; `CLAUDE.md` pointing to it.
+- Repo settings from the plan, applied with `gh` after owner confirmation.
+- Break each CI check on purpose once on a throwaway branch to prove AC-9, then delete the branch.
+
+Done when:
+
+- [ ] AC-9 and AC-10 hold.
+- [ ] Spec 000 status set to Done in `specs/README.md`.
