@@ -16,6 +16,15 @@ export function parsePackageManager(value: unknown): string {
 	return value.slice("bun@".length);
 }
 
+/** Reads `ARG BUN_VERSION=<version>` from a Dockerfile. */
+export function parseDockerfileBunVersion(dockerfile: string): string {
+	const match = /^ARG BUN_VERSION=(\S+)\s*$/m.exec(dockerfile);
+	if (!match?.[1]) {
+		throw new Error("Dockerfile must declare ARG BUN_VERSION=<version>");
+	}
+	return match[1];
+}
+
 export function mismatches(pins: Pin[]): string[] {
 	const [first, ...rest] = pins;
 	if (!first) return [];
@@ -36,6 +45,12 @@ if (import.meta.main) {
 		{
 			source: "package.json packageManager",
 			version: parsePackageManager(pkg.packageManager),
+		},
+		{
+			source: "Dockerfile BUN_VERSION",
+			version: parseDockerfileBunVersion(
+				await Bun.file(new URL("../Dockerfile", import.meta.url)).text(),
+			),
 		},
 	];
 
