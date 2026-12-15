@@ -8,7 +8,10 @@
 		"packages/*"
 	],
 	"scripts": {
-		"dev": "bun --watch apps/api/src/index.ts",
+		"dev": "bun run --parallel dev:api dev:web",
+		"dev:api": "bun run --cwd apps/api dev",
+		"dev:web": "bun run --cwd apps/web dev",
+		"build": "bun run --filter @ritchie/web build",
 		"check": "bun run lint && bun run typecheck && bun run test",
 		"lint": "biome check .",
 		"format": "biome format --write .",
