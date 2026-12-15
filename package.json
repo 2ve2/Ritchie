@@ -16,7 +16,9 @@
 		"prepare": "command -v lefthook >/dev/null && GIT_CONFIG_GLOBAL=/dev/null lefthook install || echo 'lefthook not found: run bun install inside nix develop to install git hooks'",
 		"commit-msg:check": "bun scripts/check-commit-msg.ts --range",
 		"db:up": "docker compose up -d --wait",
-		"db:down": "docker compose down"
+		"db:down": "docker compose down",
+		"db:generate": "bun run --cwd packages/db generate",
+		"db:migrate": "bun packages/db/src/migrate.ts"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.11",
