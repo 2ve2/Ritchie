@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { closeDb, createDb, ping } from "@ritchie/db";
+import { closeDb, createDb } from "@ritchie/db";
 import { createApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
 
@@ -9,8 +9,9 @@ const db = createDb({
 	localProxy: env.NEON_LOCAL_PROXY,
 });
 const app = createApp({
-	checkDatabase: () => ping(db),
+	db,
 	logRequests: true,
+	secureCookies: env.NODE_ENV === "production",
 	// In development Vite serves the web app on :5173 and proxies /api here.
 	webDistDir:
 		env.NODE_ENV === "production"
