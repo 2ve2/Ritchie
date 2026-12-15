@@ -13,6 +13,7 @@
 		"format": "biome format --write .",
 		"typecheck": "tsc -b",
 		"test": "bun test --pass-with-no-tests",
+		"prepare": "command -v lefthook >/dev/null && GIT_CONFIG_GLOBAL=/dev/null lefthook install || echo 'lefthook not found: run bun install inside nix develop to install git hooks'",
 		"commit-msg:check": "bun scripts/check-commit-msg.ts --range"
 	},
 	"devDependencies": {
