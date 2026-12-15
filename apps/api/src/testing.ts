@@ -61,7 +61,7 @@ export function sessionCookie(res: Response): string {
 	return `${SESSION_COOKIE}=${match[1]}`;
 }
 
-export const jsonBody = (body: unknown) => ({
+export const postJson = (body: unknown) => ({
 	method: "POST",
 	headers: { "content-type": "application/json" },
 	body: JSON.stringify(body),

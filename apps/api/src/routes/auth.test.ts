@@ -5,7 +5,7 @@ import { apiErrorSchema } from "@ritchie/shared";
 import { eq } from "drizzle-orm";
 import { createApp } from "../app.ts";
 import { LoginLimiter } from "../auth/login-limiter.ts";
-import { jsonBody, seedOwner, seedSalon, sessionCookie } from "../testing.ts";
+import { postJson, seedOwner, seedSalon, sessionCookie } from "../testing.ts";
 
 const db = await openTestDb();
 
@@ -20,7 +20,7 @@ describe.skipIf(!db)("auth API", () => {
 	afterAll(() => closeDb(db));
 
 	const login = (username: string, password: string) =>
-		app.request("/api/auth/login", jsonBody({ username, password }));
+		app.request("/api/auth/login", postJson({ username, password }));
 	const me = (cookie: string) =>
 		app.request("/api/auth/me", { headers: { cookie } });
 
@@ -110,7 +110,7 @@ describe.skipIf(!db)("auth API", () => {
 		const elsewhere = sessionCookie(await login(username, password));
 
 		const wrong = await app.request("/api/auth/password", {
-			...jsonBody({
+			...postJson({
 				currentPassword: "nope-nope",
 				newPassword: "brand-new-pass",
 			}),
@@ -119,7 +119,7 @@ describe.skipIf(!db)("auth API", () => {
 		expect(wrong.status).toBe(400);
 
 		const res = await app.request("/api/auth/password", {
-			...jsonBody({ currentPassword: password, newPassword: "brand-new-pass" }),
+			...postJson({ currentPassword: password, newPassword: "brand-new-pass" }),
 			headers: { "content-type": "application/json", cookie: here },
 		});
 		expect(res.status).toBe(204);
