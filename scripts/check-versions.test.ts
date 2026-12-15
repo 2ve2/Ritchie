@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { mismatches, parsePackageManager } from "./check-versions.ts";
+import {
+	mismatches,
+	parseDockerfileBunVersion,
+	parsePackageManager,
+} from "./check-versions.ts";
 
 describe("parsePackageManager", () => {
 	test("reads the Bun version", () => {
@@ -28,5 +32,21 @@ describe("mismatches", () => {
 				{ source: "package.json", version: "1.3.13" },
 			]),
 		).toEqual(["package.json has Bun 1.3.13, but flake has 1.4.5"]);
+	});
+});
+
+describe("parseDockerfileBunVersion", () => {
+	test("reads the ARG", () => {
+		expect(
+			parseDockerfileBunVersion(
+				"# x\nARG BUN_VERSION=1.4.5\nFROM oven/bun:$BUN_VERSION\n",
+			),
+		).toBe("1.4.5");
+	});
+
+	test("fails without the ARG", () => {
+		expect(() => parseDockerfileBunVersion("FROM oven/bun:1.4.5\n")).toThrow(
+			"ARG BUN_VERSION",
+		);
 	});
 });

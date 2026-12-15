@@ -1,0 +1,13 @@
+# Keep the build context small and free of secrets.
+.git
+.github
+.direnv
+**/node_modules
+**/dist
+**/.tsbuild
+**/*.tsbuildinfo
+.env
+.env.*
+!.env.example
+specs
+*.md
