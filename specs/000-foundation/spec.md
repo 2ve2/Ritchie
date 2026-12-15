@@ -36,9 +36,9 @@ The repository is empty. Every later feature (salon accounts, WhatsApp, the assi
 
 - **FR-1 Monorepo.** Bun workspaces with `apps/api` (Hono), `apps/web` (React + Vite), `packages/db` (Drizzle), and `packages/shared` (shared Zod schemas and types).
 - **FR-2 Dev environment.** A Nix flake provides a dev shell with every tool the repo needs, at pinned versions.
-- **FR-3 Local database.** A Docker Compose file runs PostgreSQL with a development database and a separate test database.
+- **FR-3 Local database.** A Docker Compose file runs PostgreSQL with a development database and a separate test database, behind a local Neon proxy so the same driver works locally and on Neon.
 - **FR-4 Configuration.** Each app validates its environment variables with Zod at startup and exits with a readable error listing every missing or invalid variable. An `.env.example` documents every variable.
-- **FR-5 Database access.** `packages/db` exports a Drizzle client factory that works with both local PostgreSQL and Neon, plus scripts to generate and apply SQL migrations.
+- **FR-5 Database access.** `packages/db` exports a Drizzle client factory built on Neon's serverless driver that works with both Neon and the local proxy, supports transactions, and comes with scripts to generate and apply SQL migrations.
 - **FR-6 API.** The API serves `GET /api/health` (process is up) and `GET /api/ready` (database is reachable; `503` otherwise). Errors use one JSON shape. Requests are logged.
 - **FR-7 Typed client.** The web app calls the API through Hono's typed RPC client, so a change to an API route's types breaks the web build.
 - **FR-8 Web app.** A React + Vite app with TanStack Router, Tailwind CSS, and shadcn/ui set up, rendered right-to-left by default, showing a status page with API and database health.
@@ -81,6 +81,7 @@ None. All questions below were answered by the owner on 2026-12-15.
 - 2026-12-15 — Specs are reviewed in their own PR before implementation; each task becomes a GitHub Issue closed by its PR.
 - 2026-12-15 — PRs merge with rebase-and-merge.
 - 2026-12-15 — Local PostgreSQL (Docker) for development and tests; Neon for staging and production.
+- 2026-12-15 — Drizzle uses Neon's own serverless driver (`@neondatabase/serverless`), not a generic Postgres driver. Locally it reaches PostgreSQL through a Neon proxy container.
 - 2026-12-15 — CI runs through the Nix flake.
 - 2026-12-15 — One server serves both the API and the built web app. Chosen by the implementer as the simplest option; easy to split later.
 - 2026-12-15 — Production runs on a VPS with Docker, because WhatsApp sessions (Baileys) need an always-on process.
