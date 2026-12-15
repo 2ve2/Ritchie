@@ -1,0 +1,74 @@
+import type { Db } from "@ritchie/db";
+import {
+	apiError,
+	createSalonSchema,
+	resetPasswordSchema,
+	updateSalonSchema,
+} from "@ritchie/shared";
+import { Hono } from "hono";
+import { validator } from "hono/validator";
+import { z } from "zod";
+import {
+	createSalon,
+	getSalon,
+	listSalons,
+	resetSalonPassword,
+	updateSalon,
+} from "../accounts/salons.ts";
+import { type AuthEnv, requireAuth } from "../auth/middleware.ts";
+import { jsonBody } from "../validate.ts";
+
+const idParam = validator("param", (value, c) => {
+	const result = z.object({ id: z.uuid() }).safeParse(value);
+	if (!result.success) {
+		return c.json(apiError("not_found", "Salon not found."), 404);
+	}
+	return result.data;
+});
+
+const notFound = apiError("not_found", "Salon not found.");
+
+/** Platform owner only (FR-4). */
+export function ownerRoutes({ db, now }: { db: Db; now: () => Date }) {
+	return new Hono<AuthEnv>()
+		.use(requireAuth(db, now, "owner"))
+		.get("/salons", async (c) => {
+			return c.json({ salons: await listSalons(db, now()) }, 200);
+		})
+		.post("/salons", jsonBody(createSalonSchema), async (c) => {
+			const result = await createSalon(db, c.req.valid("json"), now());
+			if (!result.ok) {
+				return c.json(
+					apiError("username_taken", "That username is taken."),
+					409,
+				);
+			}
+			return c.json({ salon: result.salon }, 201);
+		})
+		.get("/salons/:id", idParam, async (c) => {
+			const salon = await getSalon(db, c.req.valid("param").id, now());
+			return salon ? c.json({ salon }, 200) : c.json(notFound, 404);
+		})
+		.patch("/salons/:id", idParam, jsonBody(updateSalonSchema), async (c) => {
+			const salon = await updateSalon(
+				db,
+				c.req.valid("param").id,
+				c.req.valid("json"),
+				now(),
+			);
+			return salon ? c.json({ salon }, 200) : c.json(notFound, 404);
+		})
+		.post(
+			"/salons/:id/password",
+			idParam,
+			jsonBody(resetPasswordSchema),
+			async (c) => {
+				const ok = await resetSalonPassword(
+					db,
+					c.req.valid("param").id,
+					c.req.valid("json").newPassword,
+				);
+				return ok ? c.body(null, 204) : c.json(notFound, 404);
+			},
+		);
+}

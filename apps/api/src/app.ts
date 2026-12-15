@@ -6,6 +6,8 @@ import { logger } from "hono/logger";
 import { LoginLimiter } from "./auth/login-limiter.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { healthRoutes } from "./routes/health.ts";
+import { ownerRoutes } from "./routes/owner.ts";
+import { salonRoutes } from "./routes/salon.ts";
 import { serveWeb } from "./web.ts";
 
 export type AppDeps = {
@@ -52,7 +54,9 @@ export function createApp({
 
 	return app
 		.route("/api", healthRoutes({ checkDatabase, readyTimeoutMs }))
-		.route("/api/auth", authRoutes({ db, now, limiter, secureCookies }));
+		.route("/api/auth", authRoutes({ db, now, limiter, secureCookies }))
+		.route("/api/owner", ownerRoutes({ db, now }))
+		.route("/api/salon", salonRoutes({ db, now }));
 }
 
 /** Route types for the web app's typed client (`hc<AppType>`). */
