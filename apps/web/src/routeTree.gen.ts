@@ -10,33 +10,145 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as OwnerRouteRouteImport } from './routes/owner/route'
+import { Route as SalonRouteRouteImport } from './routes/salon/route'
+import { Route as StatusRouteImport } from './routes/status'
+import { Route as OwnerIndexRouteImport } from './routes/owner/index'
+import { Route as SalonIndexRouteImport } from './routes/salon/index'
+import { Route as SalonSettingsRouteImport } from './routes/salon/settings'
+import { Route as OwnerSalonsIdRouteImport } from './routes/owner/salons/$id'
+import { Route as OwnerSalonsNewRouteImport } from './routes/owner/salons/new'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OwnerRouteRoute = OwnerRouteRouteImport.update({
+  id: '/owner',
+  path: '/owner',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SalonRouteRoute = SalonRouteRouteImport.update({
+  id: '/salon',
+  path: '/salon',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StatusRoute = StatusRouteImport.update({
+  id: '/status',
+  path: '/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OwnerIndexRoute = OwnerIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => OwnerRouteRoute,
+} as any)
+const SalonIndexRoute = SalonIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SalonRouteRoute,
+} as any)
+const SalonSettingsRoute = SalonSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => SalonRouteRoute,
+} as any)
+const OwnerSalonsIdRoute = OwnerSalonsIdRouteImport.update({
+  id: '/salons/$id',
+  path: '/salons/$id',
+  getParentRoute: () => OwnerRouteRoute,
+} as any)
+const OwnerSalonsNewRoute = OwnerSalonsNewRouteImport.update({
+  id: '/salons/new',
+  path: '/salons/new',
+  getParentRoute: () => OwnerRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/owner': typeof OwnerRouteRouteWithChildren
+  '/salon': typeof SalonRouteRouteWithChildren
+  '/login': typeof LoginRoute
+  '/status': typeof StatusRoute
+  '/salon/settings': typeof SalonSettingsRoute
+  '/owner/': typeof OwnerIndexRoute
+  '/salon/': typeof SalonIndexRoute
+  '/owner/salons/$id': typeof OwnerSalonsIdRoute
+  '/owner/salons/new': typeof OwnerSalonsNewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
+  '/status': typeof StatusRoute
+  '/salon/settings': typeof SalonSettingsRoute
+  '/owner': typeof OwnerIndexRoute
+  '/salon': typeof SalonIndexRoute
+  '/owner/salons/$id': typeof OwnerSalonsIdRoute
+  '/owner/salons/new': typeof OwnerSalonsNewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/owner': typeof OwnerRouteRouteWithChildren
+  '/salon': typeof SalonRouteRouteWithChildren
+  '/login': typeof LoginRoute
+  '/status': typeof StatusRoute
+  '/salon/settings': typeof SalonSettingsRoute
+  '/owner/': typeof OwnerIndexRoute
+  '/salon/': typeof SalonIndexRoute
+  '/owner/salons/$id': typeof OwnerSalonsIdRoute
+  '/owner/salons/new': typeof OwnerSalonsNewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/owner'
+    | '/salon'
+    | '/login'
+    | '/status'
+    | '/salon/settings'
+    | '/owner/'
+    | '/salon/'
+    | '/owner/salons/$id'
+    | '/owner/salons/new'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/login'
+    | '/status'
+    | '/salon/settings'
+    | '/owner'
+    | '/salon'
+    | '/owner/salons/$id'
+    | '/owner/salons/new'
+  id:
+    | '__root__'
+    | '/'
+    | '/owner'
+    | '/salon'
+    | '/login'
+    | '/status'
+    | '/salon/settings'
+    | '/owner/'
+    | '/salon/'
+    | '/owner/salons/$id'
+    | '/owner/salons/new'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  OwnerRouteRoute: typeof OwnerRouteRouteWithChildren
+  SalonRouteRoute: typeof SalonRouteRouteWithChildren
+  LoginRoute: typeof LoginRoute
+  StatusRoute: typeof StatusRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +160,108 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/owner': {
+      id: '/owner'
+      path: '/owner'
+      fullPath: '/owner'
+      preLoaderRoute: typeof OwnerRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/salon': {
+      id: '/salon'
+      path: '/salon'
+      fullPath: '/salon'
+      preLoaderRoute: typeof SalonRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/status': {
+      id: '/status'
+      path: '/status'
+      fullPath: '/status'
+      preLoaderRoute: typeof StatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/owner/': {
+      id: '/owner/'
+      path: '/'
+      fullPath: '/owner/'
+      preLoaderRoute: typeof OwnerIndexRouteImport
+      parentRoute: typeof OwnerRouteRoute
+    }
+    '/salon/': {
+      id: '/salon/'
+      path: '/'
+      fullPath: '/salon/'
+      preLoaderRoute: typeof SalonIndexRouteImport
+      parentRoute: typeof SalonRouteRoute
+    }
+    '/salon/settings': {
+      id: '/salon/settings'
+      path: '/settings'
+      fullPath: '/salon/settings'
+      preLoaderRoute: typeof SalonSettingsRouteImport
+      parentRoute: typeof SalonRouteRoute
+    }
+    '/owner/salons/$id': {
+      id: '/owner/salons/$id'
+      path: '/salons/$id'
+      fullPath: '/owner/salons/$id'
+      preLoaderRoute: typeof OwnerSalonsIdRouteImport
+      parentRoute: typeof OwnerRouteRoute
+    }
+    '/owner/salons/new': {
+      id: '/owner/salons/new'
+      path: '/salons/new'
+      fullPath: '/owner/salons/new'
+      preLoaderRoute: typeof OwnerSalonsNewRouteImport
+      parentRoute: typeof OwnerRouteRoute
+    }
   }
 }
 
+interface OwnerRouteRouteChildren {
+  OwnerIndexRoute: typeof OwnerIndexRoute
+  OwnerSalonsIdRoute: typeof OwnerSalonsIdRoute
+  OwnerSalonsNewRoute: typeof OwnerSalonsNewRoute
+}
+
+const OwnerRouteRouteChildren: OwnerRouteRouteChildren = {
+  OwnerIndexRoute: OwnerIndexRoute,
+  OwnerSalonsIdRoute: OwnerSalonsIdRoute,
+  OwnerSalonsNewRoute: OwnerSalonsNewRoute,
+}
+
+const OwnerRouteRouteWithChildren = OwnerRouteRoute._addFileChildren(
+  OwnerRouteRouteChildren,
+)
+
+interface SalonRouteRouteChildren {
+  SalonSettingsRoute: typeof SalonSettingsRoute
+  SalonIndexRoute: typeof SalonIndexRoute
+}
+
+const SalonRouteRouteChildren: SalonRouteRouteChildren = {
+  SalonSettingsRoute: SalonSettingsRoute,
+  SalonIndexRoute: SalonIndexRoute,
+}
+
+const SalonRouteRouteWithChildren = SalonRouteRoute._addFileChildren(
+  SalonRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  OwnerRouteRoute: OwnerRouteRouteWithChildren,
+  SalonRouteRoute: SalonRouteRouteWithChildren,
+  LoginRoute: LoginRoute,
+  StatusRoute: StatusRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
