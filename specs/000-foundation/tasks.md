@@ -19,7 +19,7 @@ Scope:
 
 Done when:
 
-- [ ] `bun install && bun run check` passes on a clean clone.
+- [x] `bun install && bun run check` passes on a clean clone.
 
 ## T2 — Nix flake dev shell
 
@@ -35,8 +35,8 @@ Scope:
 
 Done when:
 
-- [ ] `nix develop -c bun --version` prints the version pinned in `packageManager`.
-- [ ] `nix flake check` passes.
+- [x] `nix develop -c bun --version` prints the version pinned in `packageManager`.
+- [x] `nix flake check` passes.
 
 ## T3 — Commit rules and git hooks
 
@@ -53,8 +53,8 @@ Scope:
 
 Done when:
 
-- [ ] AC-6 holds.
-- [ ] Script tests pass.
+- [x] AC-6 holds.
+- [x] Script tests pass.
 
 ## T4 — CI baseline
 
@@ -71,8 +71,8 @@ Scope:
 
 Done when:
 
-- [ ] CI is green on this PR.
-- [ ] A throwaway commit `fixed stuff` on a test branch makes CI fail (AC-7), then is removed.
+- [x] CI is green on this PR.
+- [x] A throwaway commit `fixed stuff` on a test branch makes CI fail (AC-7), then is removed.
 
 ## T5 — Database package and local PostgreSQL
 
@@ -91,9 +91,9 @@ Scope:
 
 Done when:
 
-- [ ] `docker compose up -d db && bun run db:migrate` succeeds on a fresh volume.
-- [ ] DB tests pass locally and in CI.
-- [ ] `ping` and `db:migrate` also succeed against a Neon branch (owner provides the connection string; it is never committed).
+- [x] `docker compose up -d db && bun run db:migrate` succeeds on a fresh volume.
+- [x] DB tests pass locally and in CI.
+- [ ] `ping` and `db:migrate` also succeed against a Neon branch (owner provides the connection string; it is never committed). **Deferred to the deployment spec**: needs the owner's Neon connection string.
 
 ## T6 — API app
 
@@ -113,8 +113,8 @@ Scope:
 
 Done when:
 
-- [ ] AC-3 holds.
-- [ ] `/api/ready` returns 200 with the database up and 503 with it down.
+- [x] AC-3 holds.
+- [x] `/api/ready` returns 200 with the database up and 503 with it down.
 
 ## T7 — Web app
 
@@ -132,7 +132,7 @@ Scope:
 
 Done when:
 
-- [ ] AC-1, AC-2, and AC-5 hold.
+- [x] AC-1, AC-2, and AC-5 hold.
 
 ## T8 — Production serving and Docker image
 
@@ -150,7 +150,7 @@ Scope:
 
 Done when:
 
-- [ ] AC-8 holds locally and in CI.
+- [x] AC-8 holds locally and in CI.
 
 ## T9 — Repo docs and settings
 
@@ -169,5 +169,5 @@ Scope:
 
 Done when:
 
-- [ ] AC-9 and AC-10 hold.
-- [ ] Spec 000 status set to Done in `specs/README.md`.
+- [x] AC-9 and AC-10 hold.
+- [x] Spec 000 status set to Done in `specs/README.md`.

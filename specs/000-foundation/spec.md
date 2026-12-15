@@ -1,6 +1,6 @@
 # 000 — Foundation
 
-- **Status:** Approved
+- **Status:** Done
 - **Owner approval:** 2026-12-15 (PR #1)
 - **Depends on:** —
 
@@ -87,3 +87,5 @@ None. All questions below were answered by the owner on 2026-12-15.
 - 2026-12-15 — CI runs through the Nix flake.
 - 2026-12-15 — One server serves both the API and the built web app. Chosen by the implementer as the simplest option; easy to split later.
 - 2026-12-15 — Production runs on a VPS with Docker, because WhatsApp sessions (Baileys) need an always-on process.
+- 2026-12-15 — `main` stays unprotected: branch rulesets need GitHub Pro on a private repo, and the owner keeps the repo private. Merge only on green CI.
+- 2026-12-16 — Implementation choices made during T1–T8 are recorded in `plan.md` (Key choices) and in each PR.
