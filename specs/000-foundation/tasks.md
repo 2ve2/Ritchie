@@ -1,10 +1,10 @@
 # 000 — Foundation: tasks
 
-Each task is one GitHub Issue and one PR. Tasks are listed in dependency order. Issue numbers are filled in after this spec merges.
+Each task is one GitHub Issue and one PR. Tasks are listed in dependency order.
 
 ## T1 — Workspace scaffold
 
-- **Issue:** #
+- **Issue:** #2
 - **Branch:** `chore/000-workspace-scaffold`
 - **Depends on:** —
 - **Covers:** FR-1, NFR-2
@@ -23,9 +23,9 @@ Done when:
 
 ## T2 — Nix flake dev shell
 
-- **Issue:** #
+- **Issue:** #3
 - **Branch:** `chore/000-nix-flake`
-- **Depends on:** T1
+- **Depends on:** T1 (#2)
 - **Covers:** FR-2, NFR-1, NFR-4
 
 Scope:
@@ -40,9 +40,9 @@ Done when:
 
 ## T3 — Commit rules and git hooks
 
-- **Issue:** #
+- **Issue:** #4
 - **Branch:** `chore/000-commit-rules`
-- **Depends on:** T2
+- **Depends on:** T2 (#3)
 - **Covers:** FR-11, AC-6
 
 Scope:
@@ -58,9 +58,9 @@ Done when:
 
 ## T4 — CI baseline
 
-- **Issue:** #
+- **Issue:** #5
 - **Branch:** `ci/000-baseline`
-- **Depends on:** T3
+- **Depends on:** T3 (#4)
 - **Covers:** FR-12 (partly), NFR-1, AC-7
 
 Scope:
@@ -76,9 +76,9 @@ Done when:
 
 ## T5 — Database package and local PostgreSQL
 
-- **Issue:** #
+- **Issue:** #6
 - **Branch:** `feat/000-db-package`
-- **Depends on:** T4
+- **Depends on:** T4 (#5)
 - **Covers:** FR-3, FR-5, NFR-6
 
 Scope:
@@ -97,9 +97,9 @@ Done when:
 
 ## T6 — API app
 
-- **Issue:** #
+- **Issue:** #7
 - **Branch:** `feat/000-api-app`
-- **Depends on:** T5
+- **Depends on:** T5 (#6)
 - **Covers:** FR-4, FR-6, AC-2 (API side), AC-3
 
 Scope:
@@ -118,9 +118,9 @@ Done when:
 
 ## T7 — Web app
 
-- **Issue:** #
+- **Issue:** #8
 - **Branch:** `feat/000-web-app`
-- **Depends on:** T6
+- **Depends on:** T6 (#7)
 - **Covers:** FR-7, FR-8, AC-1, AC-2 (web side), AC-5
 
 Scope:
@@ -136,9 +136,9 @@ Done when:
 
 ## T8 — Production serving and Docker image
 
-- **Issue:** #
+- **Issue:** #9
 - **Branch:** `feat/000-docker-image`
-- **Depends on:** T7
+- **Depends on:** T7 (#8)
 - **Covers:** FR-9, FR-10, AC-8
 
 Scope:
@@ -154,9 +154,9 @@ Done when:
 
 ## T9 — Repo docs and settings
 
-- **Issue:** #
+- **Issue:** #10
 - **Branch:** `docs/000-repo-docs`
-- **Depends on:** T8
+- **Depends on:** T8 (#9)
 - **Covers:** FR-13, AC-9, AC-10
 
 Scope:
