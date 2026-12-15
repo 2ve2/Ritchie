@@ -2,8 +2,12 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createDb } from "@ritchie/db";
 import { apiErrorSchema } from "@ritchie/shared";
 import { createApp } from "./app.ts";
+
+// Never queried: these tests replace checkDatabase.
+const db = createDb({ url: "postgres://unused:unused@127.0.0.1:1/unused" });
 
 let dist: string;
 let app: ReturnType<typeof createApp>;
@@ -16,7 +20,11 @@ beforeAll(async () => {
 	);
 	await Bun.write(join(dist, "assets", "app-abc123.js"), "console.log(1)");
 	await Bun.write(join(dist, "favicon.svg"), "<svg/>");
-	app = createApp({ checkDatabase: () => Promise.resolve(), webDistDir: dist });
+	app = createApp({
+		db,
+		checkDatabase: () => Promise.resolve(),
+		webDistDir: dist,
+	});
 });
 
 afterAll(() => rm(dist, { recursive: true, force: true }));

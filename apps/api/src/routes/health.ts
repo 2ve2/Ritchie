@@ -4,7 +4,7 @@ export type HealthDeps = {
 	/** Resolves when the database answers; rejects otherwise. */
 	checkDatabase: () => Promise<void>;
 	/** How long /ready waits for the database before reporting it down. */
-	readyTimeoutMs?: number;
+	readyTimeoutMs?: number | undefined;
 };
 
 /**

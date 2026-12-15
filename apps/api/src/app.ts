@@ -1,11 +1,23 @@
+import { type Db, ping } from "@ritchie/db";
 import { apiError } from "@ritchie/shared";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { logger } from "hono/logger";
-import { type HealthDeps, healthRoutes } from "./routes/health.ts";
+import { LoginLimiter } from "./auth/login-limiter.ts";
+import { authRoutes } from "./routes/auth.ts";
+import { healthRoutes } from "./routes/health.ts";
 import { serveWeb } from "./web.ts";
 
-export type AppDeps = HealthDeps & {
+export type AppDeps = {
+	db: Db;
+	/** Defaults to `ping(db)`. Tests replace it to fake a down database. */
+	checkDatabase?: () => Promise<void>;
+	readyTimeoutMs?: number;
+	/** Clock, so tests can move time. */
+	now?: () => Date;
+	limiter?: LoginLimiter;
+	/** `Secure` session cookies. On in production. */
+	secureCookies?: boolean;
 	/** Log one line per request. Off in tests. */
 	logRequests?: boolean;
 	/** Built web app to serve outside /api. Set in production only. */
@@ -14,9 +26,14 @@ export type AppDeps = HealthDeps & {
 
 /** Builds the Hono app. Dependencies are passed in so tests can replace them. */
 export function createApp({
+	db,
+	checkDatabase = () => ping(db),
+	readyTimeoutMs,
+	now = () => new Date(),
+	limiter = new LoginLimiter(),
+	secureCookies = false,
 	logRequests = false,
 	webDistDir,
-	...deps
 }: AppDeps) {
 	const app = new Hono();
 
@@ -33,7 +50,9 @@ export function createApp({
 
 	app.notFound((c) => c.json(apiError("not_found", "Not found."), 404));
 
-	return app.route("/api", healthRoutes(deps));
+	return app
+		.route("/api", healthRoutes({ checkDatabase, readyTimeoutMs }))
+		.route("/api/auth", authRoutes({ db, now, limiter, secureCookies }));
 }
 
 /** Route types for the web app's typed client (`hc<AppType>`). */
