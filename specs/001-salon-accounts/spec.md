@@ -1,7 +1,7 @@
 # 001 — Salon accounts and login
 
-- **Status:** In review
-- **Owner approval:** pending
+- **Status:** Approved
+- **Owner approval:** 2026-12-16 (PR #23)
 - **Depends on:** 000
 
 ## Problem
