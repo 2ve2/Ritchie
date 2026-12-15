@@ -101,3 +101,61 @@ jobs:
         env:
           RANGE: ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
         run: bun scripts/check-commit-msg.ts --range "$RANGE"
+
+  image:
+    name: Docker image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Start PostgreSQL and the local Neon proxy
+        run: docker compose up -d --wait
+
+      - name: Build
+        run: docker build -t ritchie:ci .
+
+      - name: Apply migrations from the image
+        run: >-
+          docker run --rm --network host
+          -e DATABASE_URL=postgres://ritchie:ritchie@db.localtest.me:5432/ritchie_dev
+          -e NEON_LOCAL_PROXY=db.localtest.me:4444
+          ritchie:ci bun packages/db/src/migrate.ts
+
+      - name: Start the container
+        run: >-
+          docker run -d --name app --network host
+          -e DATABASE_URL=postgres://ritchie:ritchie@db.localtest.me:5432/ritchie_dev
+          -e NEON_LOCAL_PROXY=db.localtest.me:4444
+          ritchie:ci
+
+      - name: Container becomes healthy
+        run: |
+          for _ in $(seq 1 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' app)
+            echo "health: $status"
+            [ "$status" = healthy ] && exit 0
+            sleep 2
+          done
+          docker logs app
+          exit 1
+
+      - name: Serves the web app and the API (AC-8)
+        run: |
+          expect() { # path, status, content-type prefix
+            got=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "http://localhost:3000$1")
+            echo "$1 → $got"
+            [[ "$got" == "$2 $3"* ]] || { echo "expected $2 $3"; exit 1; }
+          }
+          expect /              200 text/html
+          expect /settings      200 text/html
+          expect /api/health    200 application/json
+          expect /api/ready     200 application/json
+          expect /api/nope      404 application/json
+
+      - name: Container logs
+        if: always()
+        run: docker logs app || true
