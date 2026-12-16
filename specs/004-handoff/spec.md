@@ -1,7 +1,7 @@
 # 004 — Handoff and conversations
 
-- **Status:** In review
-- **Owner approval:** pending
+- **Status:** Approved
+- **Owner approval:** 2026-12-16 (PR #52)
 - **Depends on:** 003
 
 ## Problem
