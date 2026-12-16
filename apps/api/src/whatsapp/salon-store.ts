@@ -51,9 +51,13 @@ export class SalonStore {
 		}
 	}
 
-	/** Whether this salon has finished linking at least once. */
+	/**
+	 * Whether this salon has finished linking at least once. Baileys sets
+	 * `creds.me` when a QR pairing succeeds; `creds.registered` is only set
+	 * by the pairing-code flow, so it stays false for our salons.
+	 */
 	hasCreds(): boolean {
-		return this.#readCreds()?.registered === true;
+		return Boolean(this.#readCreds()?.me?.id);
 	}
 
 	/** Baileys auth state backed by this file. */

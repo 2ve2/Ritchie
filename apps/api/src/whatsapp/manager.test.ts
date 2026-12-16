@@ -49,11 +49,16 @@ class FakeSocket implements SocketLike {
 		for (const listener of this.listeners.get(event) ?? []) listener(data);
 	}
 
-	/** Simulates WhatsApp confirming the pairing. */
+	/**
+	 * Simulates WhatsApp confirming a QR pairing. Like Baileys, it sets
+	 * `creds.me` and leaves `creds.registered` false (that flag belongs to
+	 * the pairing-code flow).
+	 */
 	pair(phone = "966500000099") {
-		this.config.auth.creds.registered = true;
+		const id = `${phone}:3@s.whatsapp.net`;
+		this.config.auth.creds.me = { id, name: "" };
 		this.emit("creds.update", {});
-		this.user = { id: `${phone}:3@s.whatsapp.net` };
+		this.user = { id };
 		this.emit("connection.update", { connection: "open" });
 	}
 
@@ -178,7 +183,7 @@ describe.skipIf(!db)("WhatsAppManager", () => {
 		latest().close(DisconnectReason.restartRequired);
 		await tick();
 		expect(sockets).toHaveLength(2);
-		expect(latest().config.auth.creds.registered).toBe(true);
+		expect(latest().config.auth.creds.me?.id).toBeDefined();
 		latest().pair();
 		expect(manager.state(salon.id).status).toBe("connected");
 	});
@@ -225,7 +230,7 @@ describe.skipIf(!db)("WhatsAppManager", () => {
 		const before = sockets.length;
 		await restarted.startAll();
 		expect(sockets.length - before).toBe(1);
-		expect(latest().config.auth.creds.registered).toBe(true);
+		expect(latest().config.auth.creds.me?.id).toBeDefined();
 		expect(restarted.state(salon.id).status).toBe("disconnected");
 		latest().pair();
 		expect(restarted.state(salon.id).status).toBe("connected");
@@ -346,6 +351,6 @@ describe.skipIf(!db)("WhatsAppManager", () => {
 		expect(manager.state(salon.id).status).toBe("disconnected");
 		manager.resume(salon.id);
 		expect(sockets).toHaveLength(2);
-		expect(latest().config.auth.creds.registered).toBe(true);
+		expect(latest().config.auth.creds.me?.id).toBeDefined();
 	});
 });
