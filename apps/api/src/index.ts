@@ -22,7 +22,8 @@ const app = createApp({
 			: undefined,
 });
 
-const server = Bun.serve({ port: env.PORT, fetch: app.fetch });
+// Event streams (WhatsApp QR and status) send a keepalive every 20 s.
+const server = Bun.serve({ port: env.PORT, fetch: app.fetch, idleTimeout: 60 });
 console.log(`api listening on http://localhost:${server.port}`);
 
 // Reconnect every linked, active salon (spec 002, AC-2). One query at startup.

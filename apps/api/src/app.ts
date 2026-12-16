@@ -6,9 +6,10 @@ import { logger } from "hono/logger";
 import { LoginLimiter } from "./auth/login-limiter.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { healthRoutes } from "./routes/health.ts";
-import { ownerRoutes, type SalonConnections } from "./routes/owner.ts";
+import { ownerRoutes } from "./routes/owner.ts";
 import { salonRoutes } from "./routes/salon.ts";
 import { serveWeb } from "./web.ts";
+import { noWhatsApp, type WhatsAppPort } from "./whatsapp/port.ts";
 
 export type AppDeps = {
 	db: Db;
@@ -21,7 +22,7 @@ export type AppDeps = {
 	/** `Secure` session cookies. On in production. */
 	secureCookies?: boolean;
 	/** The WhatsApp manager; absent in tests that do not need it. */
-	whatsapp?: SalonConnections | undefined;
+	whatsapp?: WhatsAppPort;
 	/** Log one line per request. Off in tests. */
 	logRequests?: boolean;
 	/** Built web app to serve outside /api. Set in production only. */
@@ -36,7 +37,7 @@ export function createApp({
 	now = () => new Date(),
 	limiter = new LoginLimiter(),
 	secureCookies = false,
-	whatsapp,
+	whatsapp = noWhatsApp,
 	logRequests = false,
 	webDistDir,
 }: AppDeps) {
@@ -59,7 +60,7 @@ export function createApp({
 		.route("/api", healthRoutes({ checkDatabase, readyTimeoutMs }))
 		.route("/api/auth", authRoutes({ db, now, limiter, secureCookies }))
 		.route("/api/owner", ownerRoutes({ db, now, whatsapp }))
-		.route("/api/salon", salonRoutes({ db, now }));
+		.route("/api/salon", salonRoutes({ db, now, whatsapp }));
 }
 
 /** Route types for the web app's typed client (`hc<AppType>`). */

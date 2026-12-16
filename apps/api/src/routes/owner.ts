@@ -17,6 +17,7 @@ import {
 } from "../accounts/salons.ts";
 import { type AuthEnv, requireAuth } from "../auth/middleware.ts";
 import { jsonBody } from "../validate.ts";
+import type { WhatsAppPort } from "../whatsapp/port.ts";
 
 const idParam = validator("param", (value, c) => {
 	const result = z.object({ id: z.uuid() }).safeParse(value);
@@ -28,16 +29,6 @@ const idParam = validator("param", (value, c) => {
 
 const notFound = apiError("not_found", "Salon not found.");
 
-/** What the owner routes need from the WhatsApp layer (spec 002, FR-9). */
-export type SalonConnections = {
-	stop(salonId: string): void;
-	resume(salonId: string): void;
-	setLimits(
-		salonId: string,
-		limits: { minDelayMs: number; maxDelayMs: number; maxPerMinute: number },
-	): void;
-};
-
 /** Platform owner only (FR-4). */
 export function ownerRoutes({
 	db,
@@ -46,12 +37,21 @@ export function ownerRoutes({
 }: {
 	db: Db;
 	now: () => Date;
-	whatsapp?: SalonConnections | undefined;
+	whatsapp: WhatsAppPort;
 }) {
 	return new Hono<AuthEnv>()
 		.use(requireAuth(db, now, "owner"))
 		.get("/salons", async (c) => {
-			return c.json({ salons: await listSalons(db, now()) }, 200);
+			const salons = await listSalons(db, now());
+			return c.json(
+				{
+					salons: salons.map((salon) => ({
+						...salon,
+						whatsapp: whatsapp.state(salon.id).status,
+					})),
+				},
+				200,
+			);
 		})
 		.post("/salons", jsonBody(createSalonSchema), async (c) => {
 			const result = await createSalon(db, c.req.valid("json"), now());
@@ -65,7 +65,8 @@ export function ownerRoutes({
 		})
 		.get("/salons/:id", idParam, async (c) => {
 			const salon = await getSalon(db, c.req.valid("param").id, now());
-			return salon ? c.json({ salon }, 200) : c.json(notFound, 404);
+			if (!salon) return c.json(notFound, 404);
+			return c.json({ salon, whatsapp: whatsapp.state(salon.id) }, 200);
 		})
 		.patch("/salons/:id", idParam, jsonBody(updateSalonSchema), async (c) => {
 			const salon = await updateSalon(
@@ -76,15 +77,19 @@ export function ownerRoutes({
 			);
 			if (!salon) return c.json(notFound, 404);
 			const { sendLimits } = salon;
-			whatsapp?.setLimits(salon.id, {
+			whatsapp.setLimits(salon.id, {
 				minDelayMs: sendLimits.minDelaySeconds * 1000,
 				maxDelayMs: sendLimits.maxDelaySeconds * 1000,
 				maxPerMinute: sendLimits.maxPerMinute,
 			});
 			// Suspending or expiring closes WhatsApp; reactivating reconnects it.
-			if (salon.status === "active") whatsapp?.resume(salon.id);
-			else whatsapp?.stop(salon.id);
+			if (salon.status === "active") whatsapp.resume(salon.id);
+			else whatsapp.stop(salon.id);
 			return c.json({ salon }, 200);
+		})
+		.post("/salons/:id/whatsapp/unlink", idParam, async (c) => {
+			await whatsapp.unlink(c.req.valid("param").id);
+			return c.body(null, 204);
 		})
 		.post(
 			"/salons/:id/password",
