@@ -6,6 +6,9 @@ dist/
 .tsbuild/
 *.tsbuildinfo
 
+# runtime data (WhatsApp sessions)
+data/
+
 # env and secrets
 .env
 .env.*

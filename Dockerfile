@@ -1,7 +1,7 @@
 # One image runs the API and serves the built web app (spec 000, FR-9/FR-10).
 #
 #   docker build -t ritchie .
-#   docker run -e DATABASE_URL=... -p 3000:3000 ritchie
+#   docker run -e DATABASE_URL=... -v ritchie-data:/app/data -p 3000:3000 ritchie
 #   docker run -e DATABASE_URL=... ritchie bun packages/db/src/migrate.ts
 #
 # BUN_VERSION must match package.json "packageManager" and the flake;
@@ -27,7 +27,7 @@ RUN bun run build
 # --- runtime: production dependencies, API source, built web app
 FROM ${BUN_IMAGE} AS runtime
 WORKDIR /app
-ENV NODE_ENV=production PORT=3000
+ENV NODE_ENV=production PORT=3000 WHATSAPP_DATA_DIR=/app/data/whatsapp
 
 COPY --from=deps /app/package.json /app/bun.lock ./
 COPY --from=deps /app/apps/api/package.json apps/api/
@@ -42,6 +42,9 @@ COPY packages/db/src packages/db/src
 COPY packages/db/migrations packages/db/migrations
 COPY packages/shared/src packages/shared/src
 COPY --from=build /app/apps/web/dist apps/web/dist
+
+# WhatsApp sessions live here; mount a volume (-v ritchie-data:/app/data).
+RUN mkdir -p /app/data/whatsapp && chown -R bun:bun /app/data
 
 USER bun
 EXPOSE 3000

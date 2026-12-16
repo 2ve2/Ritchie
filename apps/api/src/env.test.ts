@@ -10,7 +10,12 @@ describe("parseEnv", () => {
 		const result = parseEnv(valid);
 		expect(result).toEqual({
 			ok: true,
-			env: { ...valid, PORT: 3000, NODE_ENV: "development" },
+			env: {
+				...valid,
+				PORT: 3000,
+				NODE_ENV: "development",
+				WHATSAPP_DATA_DIR: "./data/whatsapp",
+			},
 		});
 	});
 
