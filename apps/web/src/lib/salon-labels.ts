@@ -1,4 +1,4 @@
-import type { SalonDto, SalonStatus } from "@ritchie/shared";
+import type { SalonDto, SalonStatus, Usage } from "@ritchie/shared";
 
 export const statusLabel: Record<SalonStatus, string> = {
 	active: "نشط",
@@ -26,5 +26,20 @@ export function dateLabel(date: string): string {
 			month: "long",
 			day: "numeric",
 		},
+	);
+}
+
+/** `120 / 500`, or `120 / غير محدود`. */
+export function usageLabel(used: number, limit: number | null): string {
+	return `${used.toLocaleString("ar-SA")} / ${limitLabel(limit)}`;
+}
+
+/** Whether either monthly limit is used up (spec 003, FR-12). */
+export function atLimit(usage: Usage, limits: SalonDto["limits"]): boolean {
+	const full = (used: number, limit: number | null) =>
+		limit !== null && used >= limit;
+	return (
+		full(usage.messages, limits.monthlyMessages) ||
+		full(usage.conversations, limits.monthlyConversations)
 	);
 }
