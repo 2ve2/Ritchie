@@ -4,9 +4,10 @@ import {
 	beforeEach,
 	describe,
 	expect,
+	spyOn,
 	test,
 } from "bun:test";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { closeDb, messages, salons } from "@ritchie/db";
@@ -234,6 +235,31 @@ describe.skipIf(!db)("WhatsAppManager", () => {
 		expect(restarted.state(salon.id).status).toBe("disconnected");
 		latest().pair();
 		expect(restarted.state(salon.id).status).toBe("connected");
+		restarted.shutdown();
+	});
+
+	test("a damaged session file does not keep other salons offline", async () => {
+		const damaged = await seedSalon(db, { username: "s2" });
+		const healthy = await linkedSalon();
+		manager.shutdown();
+		writeFileSync(SalonStore.path(dir, damaged.salon.id), "not a database");
+		const errors = spyOn(console, "error").mockImplementation(() => {});
+
+		const restarted = new WhatsAppManager({
+			db,
+			dataDir: dir,
+			createSocket: (config) => {
+				const socket = new FakeSocket(config);
+				sockets.push(socket);
+				return socket;
+			},
+		});
+		await restarted.startAll();
+		errors.mockRestore();
+
+		expect(restarted.state(damaged.salon.id).status).toBe("disconnected");
+		latest().pair();
+		expect(restarted.state(healthy.id).status).toBe("connected");
 		restarted.shutdown();
 	});
 

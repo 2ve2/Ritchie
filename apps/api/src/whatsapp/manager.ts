@@ -146,7 +146,7 @@ export class WhatsAppManager {
 				),
 			);
 		for (const { id } of active) {
-			if (this.#hasSession(id)) this.#connect(id);
+			if (this.#hasSession(id)) this.#tryConnect(id);
 		}
 	}
 
@@ -163,7 +163,7 @@ export class WhatsAppManager {
 	/** Connects a salon that has a saved session and no live socket, e.g. after reactivation. */
 	resume(salonId: string): void {
 		if (this.#connections.has(salonId) || !this.#hasSession(salonId)) return;
-		this.#connect(salonId);
+		this.#tryConnect(salonId);
 	}
 
 	/** Closes the connection but keeps the session, e.g. when a salon is suspended (FR-9). */
@@ -270,6 +270,25 @@ export class WhatsAppManager {
 		return existsSync(SalonStore.path(this.#dataDir, salonId));
 	}
 
+	/**
+	 * Connects one salon without letting its failure (a damaged or unreadable
+	 * session file) reach the caller: other salons keep running, and a throw
+	 * inside a retry timer would otherwise end the process (NFR-3).
+	 */
+	#tryConnect(salonId: string): void {
+		try {
+			this.#connect(salonId);
+		} catch (error) {
+			console.error(
+				"[whatsapp] could not open the salon's session",
+				{ salonId },
+				error instanceof Error ? error.message : error,
+			);
+			this.#close(salonId);
+			this.#setState(salonId, { status: "disconnected", phone: null });
+		}
+	}
+
 	#connect(salonId: string): void {
 		const store = SalonStore.open(this.#dataDir, salonId);
 		const { state, saveCreds } = store.authState();
@@ -372,7 +391,7 @@ export class WhatsAppManager {
 		connection.retry = setTimeout(() => {
 			const current = this.#connections.get(salonId);
 			if (current !== connection || current.stopping) return;
-			this.#connect(salonId);
+			this.#tryConnect(salonId);
 		}, delay);
 	}
 
