@@ -18,7 +18,7 @@ describe("auth state", () => {
 		const store = SalonStore.open(dir, salonId);
 		const { state, saveCreds } = store.authState();
 		expect(store.hasCreds()).toBe(false);
-		state.creds.registered = true;
+		state.creds.me = { id: "966500000001:3@s.whatsapp.net", name: "" };
 		saveCreds();
 		const identity = Buffer.from(state.creds.signedIdentityKey.public);
 		store.close();
