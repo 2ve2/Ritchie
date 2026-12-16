@@ -4,24 +4,39 @@ import {
 	Outlet,
 	useLocation,
 } from "@tanstack/react-router";
-import { TriangleAlert } from "lucide-react";
+import {
+	Bot,
+	House,
+	MessagesSquare,
+	Settings,
+	Smartphone,
+	TriangleAlert,
+} from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { api } from "@/lib/api";
 import { requireRole } from "@/lib/auth";
+import { useSalonEvents } from "@/lib/conversations";
 
 export const Route = createFileRoute("/salon")({
 	beforeLoad: async () => ({ me: await requireRole("salon") }),
 	loader: async () => {
-		const res = await api.api.salon.whatsapp.$get();
-		return res.ok ? (await res.json()).status : null;
+		const [whatsapp, waiting] = await Promise.all([
+			api.api.salon.whatsapp.$get(),
+			api.api.salon.conversations.$get({ query: { needsReply: "1" } }),
+		]);
+		return {
+			whatsapp: whatsapp.ok ? (await whatsapp.json()).status : null,
+			needsReply: waiting.ok ? (await waiting.json()).needsReply : 0,
+		};
 	},
 	component: SalonLayout,
 });
 
 function SalonLayout() {
 	const { me } = Route.useRouteContext();
-	const whatsapp = Route.useLoaderData();
+	const { whatsapp, needsReply } = Route.useLoaderData();
+	useSalonEvents();
 	const { pathname } = useLocation();
 	const showBanner =
 		whatsapp === "disconnected" && pathname !== "/salon/whatsapp";
@@ -30,10 +45,17 @@ function SalonLayout() {
 		<AppShell
 			title={me.salon?.name ?? "ريتشي"}
 			nav={[
-				{ to: "/salon", label: "الرئيسية" },
-				{ to: "/salon/assistant", label: "المساعد" },
-				{ to: "/salon/whatsapp", label: "الواتساب" },
-				{ to: "/salon/settings", label: "الإعدادات" },
+				{ to: "/salon", label: "الرئيسية", icon: House },
+				{
+					to: "/salon/conversations",
+					label: "المحادثات",
+					icon: MessagesSquare,
+					badge: needsReply,
+					exact: false,
+				},
+				{ to: "/salon/assistant", label: "المساعد", icon: Bot },
+				{ to: "/salon/whatsapp", label: "الواتساب", icon: Smartphone },
+				{ to: "/salon/settings", label: "الإعدادات", icon: Settings },
 			]}
 		>
 			{showBanner ? (

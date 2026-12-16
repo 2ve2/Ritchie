@@ -47,6 +47,7 @@ function SalonsPage() {
 					<TableHead>ينتهي الاشتراك</TableHead>
 					<TableHead>ردود هذا الشهر</TableHead>
 					<TableHead>محادثات هذا الشهر</TableHead>
+					<TableHead>تحويلات هذا الشهر</TableHead>
 				</TableRow>
 			</TableHeader>
 			<TableBody>
@@ -97,6 +98,7 @@ function SalonsPage() {
 								limit={salon.limits.monthlyConversations}
 							/>
 						</TableCell>
+						<TableCell>{salon.handoffs.toLocaleString("ar-SA")}</TableCell>
 					</TableRow>
 				))}
 			</TableBody>

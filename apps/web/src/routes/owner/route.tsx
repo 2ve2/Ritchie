@@ -1,4 +1,5 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { Plus, Store } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { requireRole } from "@/lib/auth";
 
@@ -8,8 +9,8 @@ export const Route = createFileRoute("/owner")({
 		<AppShell
 			title="ريتشي — إدارة المنصة"
 			nav={[
-				{ to: "/owner", label: "الصالونات" },
-				{ to: "/owner/salons/new", label: "صالون جديد" },
+				{ to: "/owner", label: "الصالونات", icon: Store },
+				{ to: "/owner/salons/new", label: "صالون جديد", icon: Plus },
 			]}
 		>
 			<Outlet />
