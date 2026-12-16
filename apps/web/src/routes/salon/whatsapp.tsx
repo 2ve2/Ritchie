@@ -93,7 +93,7 @@ function WhatsAppPage() {
 							) : (
 								<Loader2 className="size-8 animate-spin text-muted-foreground" />
 							)}
-							<ol className="list-decimal space-y-1 ps-5 text-muted-foreground text-sm">
+							<ol className="list-[arabic-indic] space-y-1 ps-5 text-muted-foreground text-sm">
 								<li>افتح الواتساب في جوالك.</li>
 								<li>اضغط على الإعدادات ثم «الأجهزة المرتبطة».</li>
 								<li>اضغط «ربط جهاز» وامسح الرمز.</li>
@@ -101,6 +101,15 @@ function WhatsAppPage() {
 							<p className="text-muted-foreground text-xs">
 								الرمز يتجدد تلقائياً كل شوي.
 							</p>
+							<Button
+								variant="ghost"
+								size="sm"
+								onClick={unlink}
+								disabled={busy}
+								className="text-muted-foreground"
+							>
+								إلغاء الربط
+							</Button>
 						</div>
 					) : (
 						<div className="flex flex-col gap-4">

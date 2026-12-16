@@ -48,6 +48,7 @@ export function SalonForm({
 		},
 	);
 	const [error, setError] = useState<string | null>(null);
+	const [dateMissing, setDateMissing] = useState(false);
 	const [pending, setPending] = useState(false);
 
 	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -70,13 +71,19 @@ export function SalonForm({
 					}
 				: {}),
 		};
+		if (!values.subscriptionEndsOn) {
+			setError("اختر تاريخ نهاية الاشتراك.");
+			setDateMissing(true);
+			return;
+		}
+		setDateMissing(false);
 		setPending(true);
 		setError(await onSubmit(values));
 		setPending(false);
 	}
 
 	return (
-		<form onSubmit={handleSubmit} className="flex max-w-lg flex-col gap-5">
+		<form onSubmit={handleSubmit} className="flex flex-col gap-5">
 			<Field label="اسم الصالون" htmlFor="name">
 				<Input id="name" name="name" defaultValue={initial?.name} required />
 			</Field>
@@ -117,7 +124,8 @@ export function SalonForm({
 					id="subscriptionEndsOn"
 					name="subscriptionEndsOn"
 					defaultValue={initial?.subscriptionEndsOn}
-					required
+					invalid={dateMissing}
+					onChange={() => setDateMissing(false)}
 				/>
 			</Field>
 

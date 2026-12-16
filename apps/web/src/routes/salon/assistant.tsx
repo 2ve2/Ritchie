@@ -9,6 +9,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { cn } from "cn";
 import {
 	Bot,
+	CircleCheck,
 	Clock,
 	Hand,
 	MapPin,
@@ -401,17 +402,21 @@ function AssistantPage() {
 				</CardContent>
 			</Card>
 
-			<div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex items-center gap-4 border-t bg-background/95 px-4 py-3 backdrop-blur sm:bottom-0">
+			<div className="sticky bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] z-10 -mx-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t bg-background/95 px-4 py-3 backdrop-blur md:bottom-0 md:-mx-8 md:px-8">
 				<Button type="submit" disabled={saving} className="min-w-28">
 					{saving ? "جارٍ الحفظ…" : "حفظ"}
 				</Button>
 				{saved ? (
-					<p role="status" className="text-muted-foreground text-sm">
+					<p
+						role="status"
+						className="flex items-center gap-1 text-success text-sm"
+					>
+						<CircleCheck className="size-4" />
 						تم الحفظ.
 					</p>
 				) : null}
+				<FormError message={error} />
 			</div>
-			<FormError message={error} />
 		</form>
 	);
 }
