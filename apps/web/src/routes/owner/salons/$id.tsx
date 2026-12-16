@@ -9,19 +9,20 @@ import { Separator } from "@/components/ui/separator";
 import { api } from "@/lib/api";
 import { readError } from "@/lib/errors";
 import { statusLabel } from "@/lib/salon-labels";
+import { formatPhone, whatsappStatusLabel } from "@/lib/whatsapp";
 
 export const Route = createFileRoute("/owner/salons/$id")({
 	loader: async ({ params }) => {
 		const res = await api.api.owner.salons[":id"].$get({ param: params });
 		if (res.status === 404) throw notFound();
 		if (!res.ok) throw new Error("could not load salon");
-		return (await res.json()).salon;
+		return res.json();
 	},
 	component: SalonPage,
 });
 
 function SalonPage() {
-	const salon = Route.useLoaderData();
+	const { salon, whatsapp } = Route.useLoaderData();
 	const router = useRouter();
 	const param = { id: salon.id };
 
@@ -67,6 +68,14 @@ function SalonPage() {
 					await router.invalidate();
 					return null;
 				}}
+			/>
+
+			<Separator />
+			<WhatsAppSection
+				salonId={salon.id}
+				status={whatsapp.status}
+				phone={whatsapp.phone}
+				limits={salon.sendLimits}
 			/>
 
 			<Separator />
@@ -125,5 +134,127 @@ function ResetPassword({ salonId }: { salonId: string }) {
 				تعيين
 			</Button>
 		</form>
+	);
+}
+
+function WhatsAppSection({
+	salonId,
+	status,
+	phone,
+	limits,
+}: {
+	salonId: string;
+	status: keyof typeof whatsappStatusLabel;
+	phone: string | null;
+	limits: {
+		minDelaySeconds: number;
+		maxDelaySeconds: number;
+		maxPerMinute: number;
+	};
+}) {
+	const router = useRouter();
+	const [error, setError] = useState<string | null>(null);
+	const [saved, setSaved] = useState(false);
+	const param = { id: salonId };
+
+	async function onSubmit(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		const form = new FormData(event.currentTarget);
+		const num = (name: string) => Number(form.get(name) ?? 0);
+		setSaved(false);
+		const res = await api.api.owner.salons[":id"].$patch({
+			param,
+			json: {
+				sendLimits: {
+					minDelaySeconds: num("minDelaySeconds"),
+					maxDelaySeconds: num("maxDelaySeconds"),
+					maxPerMinute: num("maxPerMinute"),
+				},
+			},
+		});
+		if (!res.ok) {
+			setError((await readError(res)).message);
+			return;
+		}
+		setError(null);
+		setSaved(true);
+		await router.invalidate();
+	}
+
+	async function unlink() {
+		await api.api.owner.salons[":id"].whatsapp.unlink.$post({ param });
+		await router.invalidate();
+	}
+
+	return (
+		<section className="flex max-w-lg flex-col gap-4">
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<h2 className="font-medium">الواتساب</h2>
+				<div className="flex items-center gap-3">
+					{phone ? (
+						<span dir="ltr" className="text-muted-foreground text-sm">
+							{formatPhone(phone)}
+						</span>
+					) : null}
+					<Badge variant={status === "connected" ? "default" : "secondary"}>
+						{whatsappStatusLabel[status]}
+					</Badge>
+				</div>
+			</div>
+
+			<form onSubmit={onSubmit} className="flex flex-col gap-4">
+				<p className="text-muted-foreground text-sm">
+					حدود الإرسال تحمي رقم الصالون من الحظر: المساعد ينتظر وقتاً عشوائياً قبل
+					كل رد، ولا يتجاوز عدداً معيناً من الردود في الدقيقة.
+				</p>
+				<div className="grid grid-cols-3 gap-4">
+					<Field label="أقل تأخير (ثانية)" htmlFor="minDelaySeconds">
+						<Input
+							id="minDelaySeconds"
+							name="minDelaySeconds"
+							type="number"
+							min={0}
+							max={60}
+							defaultValue={limits.minDelaySeconds}
+							required
+						/>
+					</Field>
+					<Field label="أعلى تأخير (ثانية)" htmlFor="maxDelaySeconds">
+						<Input
+							id="maxDelaySeconds"
+							name="maxDelaySeconds"
+							type="number"
+							min={0}
+							max={60}
+							defaultValue={limits.maxDelaySeconds}
+							required
+						/>
+					</Field>
+					<Field label="ردود في الدقيقة" htmlFor="maxPerMinute">
+						<Input
+							id="maxPerMinute"
+							name="maxPerMinute"
+							type="number"
+							min={1}
+							max={60}
+							defaultValue={limits.maxPerMinute}
+							required
+						/>
+					</Field>
+				</div>
+				<FormError message={error} />
+				{saved ? <p className="text-sm">تم حفظ حدود الإرسال.</p> : null}
+				<div className="flex gap-3">
+					<Button type="submit" variant="outline">
+						حفظ حدود الإرسال
+					</Button>
+					{status === "connected" || status === "disconnected" ? (
+						<Button type="button" variant="ghost" onClick={unlink}>
+							فك ربط الواتساب
+						</Button>
+					) : null}
+				</div>
+			</form>
+		</section>
 	);
 }
