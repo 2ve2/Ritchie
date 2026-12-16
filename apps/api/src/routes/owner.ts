@@ -28,8 +28,22 @@ const idParam = validator("param", (value, c) => {
 
 const notFound = apiError("not_found", "Salon not found.");
 
+/** What the owner routes need from the WhatsApp layer (spec 002, FR-9). */
+export type SalonConnections = {
+	stop(salonId: string): void;
+	resume(salonId: string): void;
+};
+
 /** Platform owner only (FR-4). */
-export function ownerRoutes({ db, now }: { db: Db; now: () => Date }) {
+export function ownerRoutes({
+	db,
+	now,
+	whatsapp,
+}: {
+	db: Db;
+	now: () => Date;
+	whatsapp?: SalonConnections | undefined;
+}) {
 	return new Hono<AuthEnv>()
 		.use(requireAuth(db, now, "owner"))
 		.get("/salons", async (c) => {
@@ -56,7 +70,11 @@ export function ownerRoutes({ db, now }: { db: Db; now: () => Date }) {
 				c.req.valid("json"),
 				now(),
 			);
-			return salon ? c.json({ salon }, 200) : c.json(notFound, 404);
+			if (!salon) return c.json(notFound, 404);
+			// Suspending or expiring closes WhatsApp; reactivating reconnects it.
+			if (salon.status === "active") whatsapp?.resume(salon.id);
+			else whatsapp?.stop(salon.id);
+			return c.json({ salon }, 200);
 		})
 		.post(
 			"/salons/:id/password",
