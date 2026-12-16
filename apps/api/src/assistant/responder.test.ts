@@ -386,4 +386,35 @@ describe.skipIf(!db)("Responder", () => {
 			"القص بـ ٨٠ ريال",
 		]);
 	});
+
+	test("a handoff and the reply are announced to open dashboards (004 FR-8, FR-9)", async () => {
+		const salon = await readySalon();
+		const heard: unknown[] = [];
+		const r = new Responder({
+			db,
+			generate,
+			now: () => clock,
+			quietMs: 15,
+			events: { publish: (salonId, event) => heard.push([salonId, event]) },
+			whatsapp: {
+				state: () => ({ status: "connected", phone: null }),
+				send: async () => "OUT",
+			},
+		});
+		replyWith = { text: "بيرد عليك أحد", handoff: "complaint" };
+		const id = await message(r, salon.id, "زعلانة منكم");
+		await r.idle();
+		expect(heard).toEqual([
+			[
+				salon.id,
+				{
+					type: "handoff",
+					conversationId: id,
+					customer: "+966500000001",
+					reason: "complaint",
+				},
+			],
+			[salon.id, { type: "conversation", conversationId: id }],
+		]);
+	});
 });
