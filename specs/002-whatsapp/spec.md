@@ -1,6 +1,6 @@
 # 002 — WhatsApp connection
 
-- **Status:** Approved
+- **Status:** Done
 - **Owner approval:** 2026-12-16 (PR #32)
 - **Depends on:** 001
 
