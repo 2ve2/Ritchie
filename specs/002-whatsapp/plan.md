@@ -17,7 +17,7 @@ flowchart LR
 
 ## Library
 
-`baileys` (WhiskeySockets). Pin a release at least two weeks old at implementation time. 7.x is new (7.0.0 on 2026-12-01). If 7.x proves unstable in testing, use the 6.7 legacy line and note it in the PR.
+`baileys` (WhiskeySockets) 7.2.3, pinned exactly. Owner decision: exempt from the two-week rule because WhatsApp changes its protocol often. Upgrades go in their own PR.
 
 ## Data
 

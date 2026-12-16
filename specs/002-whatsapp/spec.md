@@ -1,7 +1,7 @@
 # 002 — WhatsApp connection
 
-- **Status:** In review
-- **Owner approval:** pending
+- **Status:** Approved
+- **Owner approval:** 2026-12-16 (PR #32)
 - **Depends on:** 001
 
 ## Problem
@@ -73,3 +73,4 @@ None.
 - 2026-12-16 — The platform owner sets sending limits per salon (defaults 1–4 s delay, 20 per minute).
 - 2026-12-16 — Dashboards show connection status only in this phase; no conversation views yet.
 - 2026-12-16 — Groups and status updates are ignored.
+- 2026-12-16 — Baileys 7.2.3, the latest release, as an exception to the two-week rule: WhatsApp changes its protocol often and old clients get disconnected. Pinned exactly; upgrades go in their own PR.
