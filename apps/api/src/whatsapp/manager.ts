@@ -110,12 +110,18 @@ export class WhatsAppManager {
 		this.#random = random;
 	}
 
-	/** Current status. A salon with a session file but no live socket is "disconnected". */
+	/**
+	 * Current status. A salon with a session file but no live socket, or one
+	 * logged out from the phone, is "disconnected".
+	 */
 	state(salonId: string): WhatsAppState {
 		const known = this.#states.get(salonId);
 		if (known) return known;
+		const disconnected =
+			this.#hasSession(salonId) ||
+			SalonStore.wasLoggedOut(this.#dataDir, salonId);
 		return {
-			status: this.#hasSession(salonId) ? "disconnected" : "not_linked",
+			status: disconnected ? "disconnected" : "not_linked",
 			phone: null,
 		};
 	}
@@ -370,6 +376,7 @@ export class WhatsAppManager {
 			// Logged out from the phone or by WhatsApp: the session is dead (FR-4).
 			this.#close(salonId);
 			SalonStore.remove(this.#dataDir, salonId);
+			SalonStore.markLoggedOut(this.#dataDir, salonId);
 			this.#setState(salonId, { status: "disconnected", phone: null });
 			return;
 		}
