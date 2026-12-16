@@ -100,6 +100,19 @@ function boom(statusCode: number) {
 const db = await openTestDb();
 const tick = (ms = 5) => Bun.sleep(ms);
 
+/** Waits until `check` passes, for work the manager does in the background. */
+async function eventually<T>(check: () => Promise<T>, timeoutMs = 5000) {
+	const started = Date.now();
+	for (;;) {
+		try {
+			return await check();
+		} catch (error) {
+			if (Date.now() - started > timeoutMs) throw error;
+			await Bun.sleep(25);
+		}
+	}
+}
+
 describe.skipIf(!db)("WhatsAppManager", () => {
 	if (!db) return;
 	let dir: string;
@@ -346,22 +359,25 @@ describe.skipIf(!db)("WhatsAppManager", () => {
 		upsert("append", "MISSED", false); // arrived while the socket was down
 		upsert("append", "OUR-ECHO", true); // Baileys echoing our own send
 		upsert("notify", "CUSTOMER", false); // delivered twice
-		await tick(200);
 
-		const stored = await db
-			.select()
-			.from(messages)
-			.where(eq(messages.salonId, salon.id));
-		expect(stored.map((m) => [m.waMessageId, m.author]).sort()).toEqual([
-			["CUSTOMER", "customer"],
-			["MISSED", "customer"],
-			["SALON-PHONE", "salon"],
-		]);
-		expect(reported.map((e) => e.author).sort()).toEqual([
-			"customer",
-			"customer",
-			"salon",
-		]);
+		await eventually(async () => {
+			const stored = await db
+				.select()
+				.from(messages)
+				.where(eq(messages.salonId, salon.id));
+			expect(stored.map((m) => [m.waMessageId, m.author]).sort()).toEqual([
+				["CUSTOMER", "customer"],
+				["MISSED", "customer"],
+				["SALON-PHONE", "salon"],
+			]);
+		});
+		await eventually(async () =>
+			expect(reported.map((e) => e.author).sort()).toEqual([
+				"customer",
+				"customer",
+				"salon",
+			]),
+		);
 		expect(new Set(reported.map((e) => e.conversationId)).size).toBe(1);
 	});
 
