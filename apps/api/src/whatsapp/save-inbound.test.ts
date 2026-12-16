@@ -31,6 +31,7 @@ describe.skipIf(!db)("saveInbound", () => {
 		expect(stored[0]).toMatchObject({
 			salonId: salon.id,
 			direction: "in",
+			author: "customer",
 			kind: "text",
 			body: "السلام عليكم",
 		});

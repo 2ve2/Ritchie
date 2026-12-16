@@ -373,6 +373,7 @@ describe.skipIf(!db)("WhatsAppManager", () => {
 			.where(eq(messages.salonId, salon.id));
 		expect(stored).toMatchObject({
 			direction: "out",
+			author: "assistant",
 			body: "أهلاً بك",
 			waMessageId: "OUT1",
 		});
