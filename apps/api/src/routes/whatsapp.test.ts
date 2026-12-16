@@ -28,6 +28,12 @@ function fakePort() {
 		unlink: async (id) => {
 			calls.push(`unlink ${id}`);
 		},
+		stop: (id) => {
+			calls.push(`stop ${id}`);
+		},
+		resume: (id) => {
+			calls.push(`resume ${id}`);
+		},
 	};
 	const push = (event: WhatsAppEvent) => {
 		for (const l of listeners) l(event);
@@ -128,6 +134,24 @@ describe.skipIf(!db)("WhatsApp routes", () => {
 		);
 		expect(res.status).toBe(204);
 		expect(calls).toEqual([`unlink ${salon.id}`]);
+	});
+
+	test("suspending a salon stops WhatsApp; reactivating resumes it (AC-6)", async () => {
+		const { port, calls } = fakePort();
+		const app = createApp({ db, whatsapp: port });
+		const owner = await seedOwner(db);
+		const { salon } = await seedSalon(db);
+		const cookie = await login(app, owner.username, owner.password);
+		const patch = (body: object) =>
+			app.request(`/api/owner/salons/${salon.id}`, {
+				method: "PATCH",
+				headers: { cookie, "content-type": "application/json" },
+				body: JSON.stringify(body),
+			});
+
+		expect((await patch({ suspended: true })).status).toBe(200);
+		expect((await patch({ suspended: false })).status).toBe(200);
+		expect(calls).toEqual([`stop ${salon.id}`, `resume ${salon.id}`]);
 	});
 
 	test("salon WhatsApp routes are closed to the platform owner", async () => {
