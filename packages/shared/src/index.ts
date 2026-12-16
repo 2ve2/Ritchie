@@ -1,4 +1,15 @@
 export {
+	type AssistantSettings,
+	assistantSettingsSchema,
+	defaultAssistantSettings,
+	hoursSchema,
+	type Service,
+	serviceSchema,
+	type Usage,
+	type Weekday,
+	weekdays,
+} from "./assistant.ts";
+export {
 	MIN_PASSWORD_LENGTH,
 	passwordSchema,
 	type UserRole,
@@ -23,6 +34,7 @@ export {
 	dateOnlySchema,
 	endOfDayInPlatformZone,
 	PLATFORM_TIME_ZONE,
+	startOfMonthInPlatformZone,
 	toPlatformDate,
 } from "./time.ts";
 export {
