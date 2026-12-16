@@ -1,8 +1,9 @@
 import { afterAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { closeDb, conversations, salons } from "@ritchie/db";
+import { closeDb, conversations, handoffs, salons } from "@ritchie/db";
 import { openTestDb, resetTestDb } from "@ritchie/db/testing";
 import {
 	type AssistantSettings,
+	conversationState,
 	defaultAssistantSettings,
 	type WhatsAppStatus,
 } from "@ritchie/shared";
@@ -10,7 +11,7 @@ import { eq } from "drizzle-orm";
 import { seedSalon } from "../testing.ts";
 import type { InboundKind } from "../whatsapp/inbound.ts";
 import { saveMessage } from "../whatsapp/save-inbound.ts";
-import type { GenerateReply, Turn } from "./gemini.ts";
+import type { GenerateReply, Reply, Turn } from "./gemini.ts";
 import { Responder } from "./responder.ts";
 import { saveAssistantSettings } from "./settings.ts";
 
@@ -31,7 +32,7 @@ describe.skipIf(!db)("Responder", () => {
 	let status: WhatsAppStatus;
 	let sent: { jid: string; text: string }[];
 	let asked: { system: string; turns: Turn[] }[];
-	let replyWith: string | null;
+	let replyWith: Reply | null;
 	let n: number;
 
 	beforeEach(async () => {
@@ -40,7 +41,7 @@ describe.skipIf(!db)("Responder", () => {
 		status = "connected";
 		sent = [];
 		asked = [];
-		replyWith = "القص بـ ٨٠ ريال";
+		replyWith = { text: "القص بـ ٨٠ ريال", handoff: null };
 		n = 0;
 	});
 
@@ -266,7 +267,7 @@ describe.skipIf(!db)("Responder", () => {
 		await r.idle();
 		expect(sent).toEqual([]);
 
-		replyWith = "تمام";
+		replyWith = { text: "تمام", handoff: null };
 		clock = new Date(clock.getTime() + 60_000);
 		await message(r, salon.id, "؟");
 		await r.idle();
@@ -318,5 +319,71 @@ describe.skipIf(!db)("Responder", () => {
 		expect(row?.pausedUntil?.toISOString()).toBe(
 			new Date(clock.getTime() + 24 * HOUR).toISOString(),
 		);
+	});
+
+	const stateOf = async (conversationId: string) => {
+		const [row] = await db
+			.select()
+			.from(conversations)
+			.where(eq(conversations.id, conversationId));
+		if (!row) throw new Error("no conversation");
+		return { state: conversationState(row, clock), reason: row.handoffReason };
+	};
+
+	test("a handoff sends the reply, needs the salon, and silences the assistant (004 AC-3)", async () => {
+		const salon = await readySalon();
+		const r = responder();
+		replyWith = { text: "بيرد عليك أحد من الفريق قريب", handoff: "booking" };
+		const id = await message(r, salon.id, "ابي احجز بكرة الساعة ٥");
+		await r.idle();
+
+		expect(sent.map((s) => s.text)).toEqual(["بيرد عليك أحد من الفريق قريب"]);
+		expect(await stateOf(id)).toEqual({
+			state: "needs_reply",
+			reason: "booking",
+		});
+		const logged = await db.select().from(handoffs);
+		expect(logged.map((h) => [h.conversationId, h.reason])).toEqual([
+			[id, "booking"],
+		]);
+
+		replyWith = { text: "لا يجب أن يرسل", handoff: null };
+		clock = new Date(clock.getTime() + 60_000);
+		await message(r, salon.id, "موجودين؟");
+		await r.idle();
+		expect(sent).toHaveLength(1);
+	});
+
+	test("the salon replying from its phone clears needs reply (004 AC-4)", async () => {
+		const salon = await readySalon();
+		const r = responder();
+		replyWith = { text: "بيرد عليك أحد", handoff: "human_requested" };
+		const id = await message(r, salon.id, "ابي اكلم موظفة");
+		await r.idle();
+		expect((await stateOf(id)).state).toBe("needs_reply");
+
+		await message(r, salon.id, "هلا، معك نورة", { author: "salon" });
+		await r.idle();
+		await Bun.sleep(20);
+		expect(await stateOf(id)).toEqual({ state: "salon", reason: null });
+	});
+
+	test("after the handoff hours the assistant answers again (004 AC-6)", async () => {
+		const salon = await readySalon();
+		await saveAssistantSettings(db, salon.id, { ...settings, handoffHours: 1 });
+		const r = responder();
+		replyWith = { text: "بيرد عليك أحد", handoff: "unknown_answer" };
+		const id = await message(r, salon.id, "عندكم مساج؟");
+		await r.idle();
+
+		clock = new Date(clock.getTime() + HOUR + 60_000);
+		expect((await stateOf(id)).state).toBe("assistant");
+		replyWith = { text: "القص بـ ٨٠ ريال", handoff: null };
+		await message(r, salon.id, "طيب بكم القص؟");
+		await r.idle();
+		expect(sent.map((s) => s.text)).toEqual([
+			"بيرد عليك أحد",
+			"القص بـ ٨٠ ريال",
+		]);
 	});
 });

@@ -6,12 +6,35 @@
  * testing, while this endpoint answered.)
  */
 
+import { type HandoffReason, handoffReasons } from "@ritchie/shared";
+import { z } from "zod";
+
 export type Turn = { role: "customer" | "assistant"; text: string };
+
+/** The reply to send, and whether to hand the conversation to the salon (spec 004, FR-1). */
+export type Reply = { text: string; handoff: HandoffReason | null };
 
 export type GenerateReply = (request: {
 	system: string;
 	turns: Turn[];
-}) => Promise<string | null>;
+}) => Promise<Reply | null>;
+
+const handoffValues = ["none", ...handoffReasons] as const;
+
+/** What Gemini must return: structured output, so a handoff is never guessed from text. */
+const replySchema = z.object({
+	reply: z.string().trim().min(1),
+	handoff: z.enum(handoffValues),
+});
+
+const responseJsonSchema = {
+	type: "object",
+	properties: {
+		reply: { type: "string" },
+		handoff: { type: "string", enum: [...handoffValues] },
+	},
+	required: ["reply", "handoff"],
+};
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -34,8 +57,8 @@ type GenerateResponse = {
 
 /**
  * Returns a function that asks Gemini for the assistant's next reply. It
- * resolves with the reply text, or null when Gemini fails, times out, blocks
- * the request, or returns nothing usable (NFR-2). Logs carry the status
+ * resolves with the reply and any handoff, or null when Gemini fails, times
+ * out, blocks the request, or returns nothing usable (003 NFR-2). Logs carry the status
  * only, never message text (NFR-4).
  */
 export function createGemini({
@@ -55,6 +78,8 @@ export function createGemini({
 			generationConfig: {
 				maxOutputTokens: 600,
 				thinkingConfig: { thinkingLevel: "low" },
+				responseMimeType: "application/json",
+				responseJsonSchema,
 			},
 		};
 		try {
@@ -80,12 +105,17 @@ export function createGemini({
 				});
 				return null;
 			}
-			const text = (candidate.content?.parts ?? [])
+			const raw = (candidate.content?.parts ?? [])
 				.filter((part) => !part.thought && part.text)
 				.map((part) => part.text)
-				.join("")
-				.trim();
-			return text || null;
+				.join("");
+			const parsed = replySchema.safeParse(parseJson(raw));
+			if (!parsed.success) {
+				console.error("[gemini] unusable reply", { reason: "shape" });
+				return null;
+			}
+			const { reply, handoff } = parsed.data;
+			return { text: reply, handoff: handoff === "none" ? null : handoff };
 		} catch (error) {
 			const reason =
 				error instanceof Error && error.name === "TimeoutError"
@@ -95,4 +125,12 @@ export function createGemini({
 			return null;
 		}
 	};
+}
+
+function parseJson(text: string): unknown {
+	try {
+		return JSON.parse(text);
+	} catch {
+		return null;
+	}
 }

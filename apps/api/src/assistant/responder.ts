@@ -1,5 +1,11 @@
-import { conversations, type Db, messages, salons } from "@ritchie/db";
-import type { WhatsAppState } from "@ritchie/shared";
+import {
+	conversations,
+	type Db,
+	handoffs,
+	messages,
+	salons,
+} from "@ritchie/db";
+import type { HandoffReason, WhatsAppState } from "@ritchie/shared";
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { isSalonActive } from "../auth/session.ts";
 import type { StoredMessageEvent } from "../whatsapp/manager.ts";
@@ -122,14 +128,19 @@ export class Responder {
 		this.#running.set(conversationId, run);
 	}
 
-	/** The salon wrote from its phone: stay silent here for its handoff hours (FR-7). */
+	/**
+	 * The salon wrote from its phone: stay silent here for its handoff hours
+	 * (003 FR-7), and the conversation no longer needs a reply (004 FR-3).
+	 */
 	async #pause({ salonId, conversationId, sentAt }: StoredMessageEvent) {
 		const { handoffHours } = await getAssistantSettings(this.#db, salonId);
 		const until = new Date(sentAt.getTime() + handoffHours * HOUR);
 		await this.#db
 			.update(conversations)
 			.set({
-				pausedUntil: sql`greatest(coalesce(${conversations.pausedUntil}, ${until}), ${until})`,
+				pausedUntil: pauseAtLeast(until),
+				needsReplySince: null,
+				handoffReason: null,
 			})
 			.where(
 				and(
@@ -205,7 +216,52 @@ export class Responder {
 			.limit(1);
 		if (isPaused(latest?.pausedUntil ?? null, this.#now())) return;
 
-		await this.#whatsapp.send(salonId, row.conversation.customerJid, reply);
+		if (reply.handoff) {
+			// Marked before sending, so the salon is told even if the send fails.
+			await this.#handOff(
+				salonId,
+				conversationId,
+				reply.handoff,
+				settings.handoffHours,
+			);
+		}
+		await this.#whatsapp.send(
+			salonId,
+			row.conversation.customerJid,
+			reply.text,
+		);
+	}
+
+	/**
+	 * The conversation needs the salon (004 FR-1 to FR-4): the assistant stays
+	 * silent for the handoff hours, and the handoff is logged for the count.
+	 */
+	async #handOff(
+		salonId: string,
+		conversationId: string,
+		reason: HandoffReason,
+		handoffHours: number,
+	): Promise<void> {
+		const now = this.#now();
+		const until = new Date(now.getTime() + handoffHours * HOUR);
+		await this.#db.transaction(async (tx) => {
+			await tx
+				.update(conversations)
+				.set({
+					pausedUntil: pauseAtLeast(until),
+					needsReplySince: now,
+					handoffReason: reason,
+				})
+				.where(
+					and(
+						eq(conversations.id, conversationId),
+						eq(conversations.salonId, salonId),
+					),
+				);
+			await tx
+				.insert(handoffs)
+				.values({ salonId, conversationId, reason, createdAt: now });
+		});
 	}
 
 	/** Monthly limits (FR-10, FR-11, FR-12). A customer already answered this month adds no conversation. */
@@ -227,6 +283,11 @@ export class Responder {
 		}
 		return true;
 	}
+}
+
+/** Extends a pause to `until`, never shortens it. */
+function pauseAtLeast(until: Date) {
+	return sql`greatest(coalesce(${conversations.pausedUntil}, ${until}), ${until})`;
 }
 
 function isPaused(pausedUntil: Date | null, now: Date): boolean {

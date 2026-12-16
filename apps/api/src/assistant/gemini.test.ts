@@ -30,6 +30,8 @@ const answer = (
 	finishReason = "STOP",
 ) => ({ candidates: [{ content: { role: "model", parts }, finishReason }] });
 
+const json = (value: unknown) => answer([{ text: JSON.stringify(value) }]);
+
 test("sends the whole conversation and returns the reply text", async () => {
 	let sent: { url: string; init: RequestInit } | undefined;
 	const gemini = createGemini({
@@ -41,14 +43,17 @@ test("sends the whole conversation and returns the reply text", async () => {
 				JSON.stringify(
 					answer([
 						{ text: "thinking…", thought: true },
-						{ text: " القص بـ ٨٠ ريال. " },
+						{ text: '{"reply": " القص بـ ٨٠ ريال. ", "handoff": "none"}' },
 					]),
 				),
 			);
 		},
 	});
 
-	expect(await gemini(request)).toBe("القص بـ ٨٠ ريال.");
+	expect(await gemini(request)).toEqual({
+		text: "القص بـ ٨٠ ريال.",
+		handoff: null,
+	});
 	expect(sent?.url).toBe(
 		"https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent",
 	);
@@ -65,8 +70,57 @@ test("sends the whole conversation and returns the reply text", async () => {
 		generationConfig: {
 			maxOutputTokens: 600,
 			thinkingConfig: { thinkingLevel: "low" },
+			responseMimeType: "application/json",
+			responseJsonSchema: {
+				type: "object",
+				properties: {
+					reply: { type: "string" },
+					handoff: {
+						type: "string",
+						enum: [
+							"none",
+							"unknown_answer",
+							"human_requested",
+							"booking",
+							"complaint",
+						],
+					},
+				},
+				required: ["reply", "handoff"],
+			},
 		},
 	});
+});
+
+test("a handoff comes back with its reason (spec 004, FR-1)", async () => {
+	const gemini = createGemini({
+		apiKey: "k",
+		model: "m",
+		fetch: respond(
+			json({ reply: "بيرد عليك أحد من الفريق", handoff: "booking" }),
+		),
+	});
+	expect(await gemini(request)).toEqual({
+		text: "بيرد عليك أحد من الفريق",
+		handoff: "booking",
+	});
+});
+
+test("invalid JSON, an unknown reason, or an empty reply gives no reply", async () => {
+	quietErrors();
+	const cases = [
+		answer([{ text: "not json" }]),
+		json({ reply: "x", handoff: "lunch" }),
+		json({ reply: "  ", handoff: "none" }),
+	];
+	for (const body of cases) {
+		const gemini = createGemini({
+			apiKey: "k",
+			model: "m",
+			fetch: respond(body),
+		});
+		expect(await gemini(request)).toBeNull();
+	}
 });
 
 test("an error status gives no reply and logs no message text", async () => {
@@ -85,8 +139,7 @@ test("a blocked, cut-off, or empty answer gives no reply", async () => {
 	quietErrors();
 	const cases = [
 		{ promptFeedback: { blockReason: "SAFETY" } },
-		answer([{ text: "half a sent" }], "MAX_TOKENS"),
-		answer([{ text: "  " }]),
+		answer([{ text: '{"reply": "half' }], "MAX_TOKENS"),
 	];
 	for (const body of cases) {
 		const gemini = createGemini({
