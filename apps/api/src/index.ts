@@ -1,6 +1,8 @@
 import { join } from "node:path";
 import { closeDb, createDb } from "@ritchie/db";
 import { createApp } from "./app.ts";
+import { createGemini } from "./assistant/gemini.ts";
+import { Responder } from "./assistant/responder.ts";
 import { loadEnv } from "./env.ts";
 import { WhatsAppManager } from "./whatsapp/manager.ts";
 
@@ -9,7 +11,26 @@ const db = createDb({
 	url: env.DATABASE_URL,
 	localProxy: env.NEON_LOCAL_PROXY,
 });
-const whatsapp = new WhatsAppManager({ db, dataDir: env.WHATSAPP_DATA_DIR });
+// The responder answers customers; the manager tells it about each stored
+// message (spec 003). Created in this order because each needs the other.
+let responder: Responder | undefined;
+const whatsapp = new WhatsAppManager({
+	db,
+	dataDir: env.WHATSAPP_DATA_DIR,
+	onMessage: (event) => responder?.onMessage(event),
+});
+responder = new Responder({
+	db,
+	whatsapp,
+	generate: env.GEMINI_API_KEY
+		? createGemini({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL })
+		: null,
+});
+console.log(
+	env.GEMINI_API_KEY
+		? `assistant: replies with ${env.GEMINI_MODEL}`
+		: "assistant: off (GEMINI_API_KEY is not set)",
+);
 const app = createApp({
 	db,
 	whatsapp,
@@ -35,6 +56,7 @@ whatsapp.startAll().catch((error) => {
 async function shutdown(signal: string) {
 	console.log(`${signal} received, shutting down`);
 	await server.stop();
+	responder?.shutdown();
 	whatsapp.shutdown();
 	await closeDb(db);
 	process.exit(0);
