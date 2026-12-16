@@ -25,3 +25,9 @@ export {
 	PLATFORM_TIME_ZONE,
 	toPlatformDate,
 } from "./time.ts";
+export {
+	type WhatsAppEvent,
+	type WhatsAppState,
+	type WhatsAppStatus,
+	whatsappStatuses,
+} from "./whatsapp.ts";
