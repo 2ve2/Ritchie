@@ -1,5 +1,13 @@
 import type { SalonDto, SalonStatus, Usage } from "@ritchie/shared";
 
+/**
+ * Arabic text with Latin digits (owner's choice, 2026-12-17): "3 / 500", not
+ * Arabic-Indic digits, whose zero reads like a dot.
+ */
+export const NUMBER_LOCALE = "ar-SA-u-nu-latn";
+/** Gregorian dates in Arabic, Latin digits. */
+export const DATE_LOCALE = "ar-SA-u-ca-gregory-nu-latn";
+
 export const statusLabel: Record<SalonStatus, string> = {
 	active: "نشط",
 	suspended: "موقوف",
@@ -13,25 +21,22 @@ export const featureLabels: Record<keyof SalonDto["features"], string> = {
 };
 
 export function limitLabel(limit: number | null): string {
-	return limit === null ? "غير محدود" : limit.toLocaleString("ar-SA");
+	return limit === null ? "غير محدود" : limit.toLocaleString(NUMBER_LOCALE);
 }
 
 /** `YYYY-MM-DD` (Riyadh) shown as a readable Arabic date. */
 export function dateLabel(date: string): string {
-	return new Date(`${date}T12:00:00+03:00`).toLocaleDateString(
-		"ar-SA-u-ca-gregory",
-		{
-			timeZone: "Asia/Riyadh",
-			year: "numeric",
-			month: "long",
-			day: "numeric",
-		},
-	);
+	return new Date(`${date}T12:00:00+03:00`).toLocaleDateString(DATE_LOCALE, {
+		timeZone: "Asia/Riyadh",
+		year: "numeric",
+		month: "long",
+		day: "numeric",
+	});
 }
 
 /** `120 / 500`, or `120 / غير محدود`. */
 export function usageLabel(used: number, limit: number | null): string {
-	return `${used.toLocaleString("ar-SA")} / ${limitLabel(limit)}`;
+	return `${used.toLocaleString(NUMBER_LOCALE)} / ${limitLabel(limit)}`;
 }
 
 /** Whether either monthly limit is used up (spec 003, FR-12). */

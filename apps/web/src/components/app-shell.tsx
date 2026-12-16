@@ -4,6 +4,7 @@ import { LogOut, type LucideIcon, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { logout } from "@/lib/auth";
+import { NUMBER_LOCALE } from "@/lib/salon-labels";
 
 export type NavItem = {
 	to: string;
@@ -137,7 +138,7 @@ function CountBadge({ count }: { count: number | undefined }) {
 	if (!count) return null;
 	return (
 		<span className="block min-w-5 rounded-full bg-destructive px-1.5 text-center font-medium text-white text-xs leading-5">
-			{count.toLocaleString("ar-SA")}
+			{count.toLocaleString(NUMBER_LOCALE)}
 			<span className="sr-only"> تحتاج رد</span>
 		</span>
 	);

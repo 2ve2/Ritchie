@@ -7,6 +7,7 @@ import type {
 } from "@ritchie/shared";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { DATE_LOCALE, NUMBER_LOCALE } from "@/lib/salon-labels";
 import { formatPhone } from "@/lib/whatsapp";
 
 export const stateLabel: Record<ConversationState, string> = {
@@ -39,18 +40,20 @@ export function customerLabel(
 	return c.customerName ?? (c.phone ? formatPhone(c.phone) : "عميل");
 }
 
-/** "قبل ٥ دقائق", "أمس", or a date for older times. */
+/** "قبل 5 دقائق", "أمس", or a date for older times. */
 export function timeLabel(iso: string, now = new Date()): string {
 	const then = new Date(iso);
 	const minutes = Math.round((now.getTime() - then.getTime()) / 60_000);
-	const relative = new Intl.RelativeTimeFormat("ar-SA", { numeric: "auto" });
+	const relative = new Intl.RelativeTimeFormat(NUMBER_LOCALE, {
+		numeric: "auto",
+	});
 	if (minutes < 1) return "الآن";
 	if (minutes < 60) return relative.format(-minutes, "minute");
 	const hours = Math.round(minutes / 60);
 	if (hours < 24) return relative.format(-hours, "hour");
 	const days = Math.round(hours / 24);
 	if (days < 7) return relative.format(-days, "day");
-	return then.toLocaleDateString("ar-SA-u-ca-gregory", {
+	return then.toLocaleDateString(DATE_LOCALE, {
 		timeZone: "Asia/Riyadh",
 		day: "numeric",
 		month: "long",
@@ -64,7 +67,7 @@ export function dayLabel(iso: string, now = new Date()): string {
 	const then = new Date(iso);
 	if (day(then) === day(now)) return "اليوم";
 	if (day(then) === day(new Date(now.getTime() - 86_400_000))) return "أمس";
-	return then.toLocaleDateString("ar-SA-u-ca-gregory", {
+	return then.toLocaleDateString(DATE_LOCALE, {
 		timeZone: "Asia/Riyadh",
 		weekday: "long",
 		day: "numeric",
@@ -72,9 +75,9 @@ export function dayLabel(iso: string, now = new Date()): string {
 	});
 }
 
-/** Clock time in Riyadh, e.g. "٣:٠٥ م". */
+/** Clock time in Riyadh, e.g. "3:05 م". */
 export function clockLabel(iso: string): string {
-	return new Date(iso).toLocaleTimeString("ar-SA-u-ca-gregory", {
+	return new Date(iso).toLocaleTimeString(DATE_LOCALE, {
 		timeZone: "Asia/Riyadh",
 		hour: "numeric",
 		minute: "2-digit",
