@@ -53,6 +53,15 @@ export type WhatsAppManagerDeps = {
 	/** Pauses between sends; tests pass a virtual clock. */
 	sleep?: (ms: number) => Promise<void>;
 	random?: () => number;
+	/** Called after a private-chat message is stored for the first time. */
+	onMessage?: (event: StoredMessageEvent) => void;
+};
+
+export type StoredMessageEvent = {
+	salonId: string;
+	conversationId: string;
+	author: "customer" | "salon";
+	sentAt: Date;
 };
 
 export class NotConnectedError extends Error {
@@ -86,6 +95,7 @@ export class WhatsAppManager {
 	readonly #backoff: (attempt: number) => number;
 	readonly #sleep: (ms: number) => Promise<void>;
 	readonly #random: () => number;
+	readonly #onMessage: (event: StoredMessageEvent) => void;
 	readonly #queues = new Map<string, SendQueue>();
 	readonly #limits = new Map<string, SendLimits>();
 	readonly #connections = new Map<string, Connection>();
@@ -100,6 +110,7 @@ export class WhatsAppManager {
 		backoffMs = defaultBackoff,
 		sleep = (ms) => Bun.sleep(ms),
 		random = Math.random,
+		onMessage = () => {},
 	}: WhatsAppManagerDeps) {
 		this.#db = db;
 		this.#dataDir = dataDir;
@@ -108,6 +119,7 @@ export class WhatsAppManager {
 		this.#backoff = backoffMs;
 		this.#sleep = sleep;
 		this.#random = random;
+		this.#onMessage = onMessage;
 	}
 
 	/**
@@ -320,7 +332,7 @@ export class WhatsAppManager {
 			markOnlineOnConnect: false,
 			// No full history; Baileys' default still syncs the small initial
 			// history it needs for LID mappings. History arrives on a different
-			// event than messages.upsert "notify", so none of it is stored.
+			// event (messaging-history.set) than messages.upsert, so none of it is stored.
 			syncFullHistory: false,
 			getMessage: async () => undefined,
 		});
@@ -338,7 +350,12 @@ export class WhatsAppManager {
 			this.#onConnectionUpdate(salonId, socket, update),
 		);
 		socket.ev.on("messages.upsert", ({ messages, type }) => {
-			if (type === "notify") void this.#onMessages(salonId, messages);
+			// "notify" is live. "append" brings messages that arrived while the
+			// socket was down (spec 003, FR-8), but also echoes of what this
+			// socket sent, so the salon's own messages are taken only live.
+			const wanted =
+				type === "notify" ? messages : messages.filter((m) => !m.key.fromMe);
+			if (wanted.length > 0) void this.#onMessages(salonId, wanted);
 		});
 	}
 
@@ -426,7 +443,22 @@ export class WhatsAppManager {
 				return;
 			}
 			for (const message of inbound) {
-				await saveInbound(this.#db, salonId, message);
+				const conversationId = await saveInbound(this.#db, salonId, message);
+				if (!conversationId) continue;
+				try {
+					this.#onMessage({
+						salonId,
+						conversationId,
+						author: message.author,
+						sentAt: message.sentAt,
+					});
+				} catch (error) {
+					console.error(
+						"[whatsapp] message listener failed",
+						{ salonId },
+						error instanceof Error ? error.message : error,
+					);
+				}
 			}
 		} catch (error) {
 			console.error(

@@ -22,6 +22,8 @@ export type Inbound = {
 	kind: InboundKind;
 	body: string | null;
 	sentAt: Date;
+	/** The customer, or the salon writing from its own phone (spec 003, FR-7). */
+	author: "customer" | "salon";
 };
 
 /** Message types that are not something a customer said. */
@@ -34,13 +36,14 @@ const IGNORED_TYPES = new Set<keyof proto.IMessage>([
 ]);
 
 /**
- * Turns a Baileys message into what we store, or null when it is not a
- * customer's private message to the salon (spec 002, FR-7): groups, status,
- * broadcasts, channels, and the salon's own messages are ignored.
+ * Turns a Baileys message in a private chat into what we store, or null for
+ * anything else (spec 002, FR-7): groups, status, broadcasts, and channels
+ * are ignored. A message the salon sent from its own phone is kept with
+ * author "salon" (spec 003, FR-7).
  */
 export function toInbound(message: WAMessage, now: Date): Inbound | null {
 	const { key } = message;
-	if (key.fromMe || !key.id) return null;
+	if (!key.id) return null;
 
 	const jid = customerJid(key.remoteJid, key.remoteJidAlt);
 	if (!jid) return null;
@@ -53,10 +56,12 @@ export function toInbound(message: WAMessage, now: Date): Inbound | null {
 	return {
 		waMessageId: key.id,
 		customerJid: jid,
-		customerName: message.pushName?.trim() || null,
+		// On the salon's own messages the push name is the salon's.
+		customerName: key.fromMe ? null : message.pushName?.trim() || null,
 		kind,
 		body,
 		sentAt: timestamp(message.messageTimestamp, now),
+		author: key.fromMe ? "salon" : "customer",
 	};
 }
 

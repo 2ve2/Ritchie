@@ -315,6 +315,56 @@ describe.skipIf(!db)("WhatsAppManager", () => {
 		expect(stored.map((m) => m.waMessageId)).toEqual(["A"]);
 	});
 
+	test("the salon's phone messages and missed messages are stored and reported; our own echoes are not", async () => {
+		const reported: { author: string; conversationId: string }[] = [];
+		manager.shutdown();
+		manager = new WhatsAppManager({
+			db,
+			dataDir: dir,
+			createSocket: (config) => {
+				const socket = new FakeSocket(config);
+				sockets.push(socket);
+				return socket;
+			},
+			onMessage: (event) => reported.push(event),
+		});
+		const salon = await linkedSalon();
+		const customer = "966500000001@s.whatsapp.net";
+		const upsert = (type: "notify" | "append", id: string, fromMe: boolean) =>
+			latest().emit("messages.upsert", {
+				type,
+				messages: [
+					{
+						key: { id, remoteJid: customer, fromMe },
+						message: { conversation: "نص" },
+						messageTimestamp: 1_798_761_600,
+					},
+				],
+			});
+		upsert("notify", "CUSTOMER", false);
+		upsert("notify", "SALON-PHONE", true);
+		upsert("append", "MISSED", false); // arrived while the socket was down
+		upsert("append", "OUR-ECHO", true); // Baileys echoing our own send
+		upsert("notify", "CUSTOMER", false); // delivered twice
+		await tick(200);
+
+		const stored = await db
+			.select()
+			.from(messages)
+			.where(eq(messages.salonId, salon.id));
+		expect(stored.map((m) => [m.waMessageId, m.author]).sort()).toEqual([
+			["CUSTOMER", "customer"],
+			["MISSED", "customer"],
+			["SALON-PHONE", "salon"],
+		]);
+		expect(reported.map((e) => e.author).sort()).toEqual([
+			"customer",
+			"customer",
+			"salon",
+		]);
+		expect(new Set(reported.map((e) => e.conversationId)).size).toBe(1);
+	});
+
 	test("messages for a suspended salon close its connection and are not stored (FR-9)", async () => {
 		const salon = await linkedSalon();
 		await db

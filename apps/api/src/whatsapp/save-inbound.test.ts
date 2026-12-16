@@ -14,6 +14,7 @@ const hello: Inbound = {
 	kind: "text",
 	body: "السلام عليكم",
 	sentAt: new Date("2027-01-01T10:00:00Z"),
+	author: "customer",
 };
 
 describe.skipIf(!db)("saveInbound", () => {
@@ -23,8 +24,8 @@ describe.skipIf(!db)("saveInbound", () => {
 
 	test("stores a message once, even when delivered twice (AC-3)", async () => {
 		const { salon } = await seedSalon(db);
-		expect(await saveInbound(db, salon.id, hello)).toBe(true);
-		expect(await saveInbound(db, salon.id, hello)).toBe(false);
+		expect(await saveInbound(db, salon.id, hello)).toBeString();
+		expect(await saveInbound(db, salon.id, hello)).toBeNull();
 
 		const stored = await db.select().from(messages);
 		expect(stored).toHaveLength(1);

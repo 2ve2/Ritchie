@@ -26,6 +26,20 @@ describe("toInbound keeps customers' private messages", () => {
 			kind: "text",
 			body: "السلام عليكم",
 			sentAt: new Date(1_798_761_600 * 1000),
+			author: "customer",
+		});
+	});
+
+	test("the salon's own message from its phone is kept as the salon's", () => {
+		const own = toInbound(
+			msg({ key: { remoteJid: customer, fromMe: true, id: "O" } }),
+			now,
+		);
+		expect(own).toMatchObject({
+			waMessageId: "O",
+			customerJid: customer,
+			customerName: null,
+			author: "salon",
 		});
 	});
 
@@ -100,7 +114,10 @@ describe("toInbound ignores everything else", () => {
 			{ remoteJid: "12345@broadcast", fromMe: false, id: "B" },
 		],
 		["channel", { remoteJid: "1203@newsletter", fromMe: false, id: "N" }],
-		["salon's own message", { remoteJid: customer, fromMe: true, id: "O" }],
+		[
+			"salon's own message in a group",
+			{ remoteJid: "1203630@g.us", fromMe: true, id: "OG" },
+		],
 	])("%s", (_, key) => {
 		expect(toInbound(msg({ key }), now)).toBeNull();
 	});
