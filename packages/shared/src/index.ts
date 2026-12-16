@@ -16,6 +16,13 @@ export {
 	usernameSchema,
 	userRoles,
 } from "./auth.ts";
+export {
+	type ConversationState,
+	conversationState,
+	conversationStates,
+	type HandoffReason,
+	handoffReasons,
+} from "./conversations.ts";
 export { type ApiError, apiError, apiErrorSchema } from "./errors.ts";
 export {
 	type CreateSalonInput,
