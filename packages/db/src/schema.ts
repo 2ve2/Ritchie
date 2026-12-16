@@ -30,6 +30,10 @@ export const salons = pgTable(
 		monthlyMessageLimit: integer(),
 		/** null = unlimited */
 		monthlyConversationLimit: integer(),
+		/** WhatsApp sending limits, set by the platform owner (spec 002, FR-8). */
+		waMinDelayMs: integer().notNull().default(1000),
+		waMaxDelayMs: integer().notNull().default(4000),
+		waMaxPerMinute: integer().notNull().default(20),
 		createdAt: instant().notNull().defaultNow(),
 		updatedAt: instant()
 			.notNull()
@@ -41,6 +45,11 @@ export const salons = pgTable(
 			"salons_limits_positive",
 			sql`coalesce(${t.monthlyMessageLimit}, 0) >= 0 and coalesce(${t.monthlyConversationLimit}, 0) >= 0`,
 		),
+		check(
+			"salons_wa_delay_range",
+			sql`0 <= ${t.waMinDelayMs} and ${t.waMinDelayMs} <= ${t.waMaxDelayMs}`,
+		),
+		check("salons_wa_per_minute_positive", sql`${t.waMaxPerMinute} >= 1`),
 	],
 );
 
@@ -80,8 +89,86 @@ export const sessions = pgTable("sessions", {
 	createdAt: instant().notNull().defaultNow(),
 });
 
-export const salonsRelations = relations(salons, ({ one }) => ({
+export const messageDirections = ["in", "out"] as const;
+export const messageKinds = [
+	"text",
+	"image",
+	"audio",
+	"video",
+	"document",
+	"sticker",
+	"other",
+] as const;
+
+/** One customer's thread with one salon (spec 002, FR-7). */
+export const conversations = pgTable(
+	"conversations",
+	{
+		id: uuid().primaryKey().defaultRandom(),
+		salonId: uuid()
+			.notNull()
+			.references(() => salons.id, { onDelete: "cascade" }),
+		/** WhatsApp id of the customer, e.g. 9665…@s.whatsapp.net */
+		customerJid: text().notNull(),
+		customerName: text(),
+		lastMessageAt: instant().notNull(),
+		createdAt: instant().notNull().defaultNow(),
+	},
+	(t) => [
+		uniqueIndex("conversations_salon_customer").on(t.salonId, t.customerJid),
+	],
+);
+
+export const messages = pgTable(
+	"messages",
+	{
+		id: uuid().primaryKey().defaultRandom(),
+		conversationId: uuid()
+			.notNull()
+			.references(() => conversations.id, { onDelete: "cascade" }),
+		salonId: uuid()
+			.notNull()
+			.references(() => salons.id, { onDelete: "cascade" }),
+		waMessageId: text().notNull(),
+		direction: text({ enum: messageDirections }).notNull(),
+		kind: text({ enum: messageKinds }).notNull(),
+		/** Text, or a caption for media. Media content itself is not stored. */
+		body: text(),
+		sentAt: instant().notNull(),
+		createdAt: instant().notNull().defaultNow(),
+	},
+	(t) => [
+		// The same WhatsApp message is stored once, even if delivered twice.
+		uniqueIndex("messages_salon_wa_id").on(t.salonId, t.waMessageId),
+		check("messages_direction_valid", sql`${t.direction} in ('in', 'out')`),
+		check(
+			"messages_kind_valid",
+			sql`${t.kind} in ('text', 'image', 'audio', 'video', 'document', 'sticker', 'other')`,
+		),
+	],
+);
+
+export const salonsRelations = relations(salons, ({ one, many }) => ({
 	owner: one(users, { fields: [salons.id], references: [users.salonId] }),
+	conversations: many(conversations),
+}));
+
+export const conversationsRelations = relations(
+	conversations,
+	({ one, many }) => ({
+		salon: one(salons, {
+			fields: [conversations.salonId],
+			references: [salons.id],
+		}),
+		messages: many(messages),
+	}),
+);
+
+export const messagesRelations = relations(messages, ({ one }) => ({
+	conversation: one(conversations, {
+		fields: [messages.conversationId],
+		references: [conversations.id],
+	}),
 }));
 
 export const usersRelations = relations(users, ({ one, many }) => ({
@@ -96,3 +183,5 @@ export const sessionsRelations = relations(sessions, ({ one }) => ({
 export type Salon = typeof salons.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
+export type Conversation = typeof conversations.$inferSelect;
+export type Message = typeof messages.$inferSelect;
