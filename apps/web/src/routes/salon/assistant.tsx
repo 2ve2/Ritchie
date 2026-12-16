@@ -6,7 +6,7 @@ import {
 	weekdays,
 } from "@ritchie/shared";
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus, TriangleAlert, X } from "lucide-react";
+import { Plus, Trash2, TriangleAlert } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Field, FormError } from "@/components/app-shell";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -190,22 +190,25 @@ function AssistantPage() {
 									? "closed"
 									: "open";
 						return (
-							<div key={day} className="flex flex-wrap items-center gap-3">
-								<label htmlFor={`day-${day}`} className="w-20 text-sm">
+							<div
+								key={day}
+								className="grid grid-cols-[5rem_1fr] items-center gap-x-3 gap-y-2 sm:flex sm:flex-wrap"
+							>
+								<label htmlFor={`day-${day}`} className="text-sm sm:w-20">
 									{dayNames[day]}
 								</label>
 								<select
 									id={`day-${day}`}
 									value={choice}
 									onChange={(e) => setDay(day, e.target.value as DayChoice)}
-									className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
+									className="h-8 w-full rounded-lg border border-input bg-transparent px-2 text-sm sm:w-auto"
 								>
 									<option value="unset">غير محدد</option>
 									<option value="open">مفتوح</option>
 									<option value="closed">مغلق</option>
 								</select>
 								{value ? (
-									<div className="flex items-center gap-2 text-sm">
+									<div className="col-span-2 grid grid-cols-[auto_1fr_auto_1fr] items-center gap-2 text-sm sm:flex">
 										<span>من</span>
 										<Input
 											type="time"
@@ -220,7 +223,7 @@ function AssistantPage() {
 													},
 												})
 											}
-											className="w-36"
+											className="min-w-0 sm:w-36"
 										/>
 										<span>إلى</span>
 										<Input
@@ -236,7 +239,7 @@ function AssistantPage() {
 													},
 												})
 											}
-											className="w-36"
+											className="min-w-0 sm:w-36"
 										/>
 									</div>
 								) : null}
@@ -325,8 +328,8 @@ function AssistantPage() {
 				</CardContent>
 			</Card>
 
-			<div className="flex items-center gap-4">
-				<Button type="submit" disabled={saving}>
+			<div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex items-center gap-4 border-t bg-background/95 px-4 py-3 backdrop-blur sm:bottom-0">
+				<Button type="submit" disabled={saving} className="min-w-28">
 					{saving ? "جارٍ الحفظ…" : "حفظ"}
 				</Button>
 				{saved ? (
@@ -353,59 +356,69 @@ function ServiceRow({
 }) {
 	const id = `service-${index}`;
 	return (
-		<div className="grid grid-cols-2 gap-3 rounded-lg border p-3 sm:grid-cols-[2fr_1fr_1fr_auto]">
-			<Field label="الخدمة" htmlFor={`${id}-name`}>
-				<Input
-					id={`${id}-name`}
-					value={service.name}
-					maxLength={80}
-					required
-					onChange={(e) => onChange({ name: e.target.value })}
-				/>
-			</Field>
-			<Field label="السعر (ريال)" htmlFor={`${id}-price`}>
-				<Input
-					id={`${id}-price`}
-					type="number"
-					dir="ltr"
-					min={0}
-					step="any"
-					required
-					value={Number.isNaN(service.priceSar) ? "" : service.priceSar}
-					onChange={(e) =>
-						onChange({
-							priceSar:
-								e.target.value === "" ? Number.NaN : Number(e.target.value),
-						})
-					}
-				/>
-			</Field>
-			<Field label="المدة (دقيقة)" htmlFor={`${id}-duration`}>
-				<Input
-					id={`${id}-duration`}
-					type="number"
-					dir="ltr"
-					min={1}
-					placeholder="اختياري"
-					value={service.durationMinutes ?? ""}
-					onChange={(e) =>
-						onChange({
-							durationMinutes: e.target.value ? Number(e.target.value) : null,
-						})
-					}
-				/>
-			</Field>
-			<Button
-				type="button"
-				variant="ghost"
-				size="icon"
-				aria-label={`حذف ${service.name || "الخدمة"}`}
-				onClick={onRemove}
-				className="self-end"
-			>
-				<X />
-			</Button>
-			<div className="col-span-2 sm:col-span-4">
+		<div className="flex flex-col gap-3 rounded-lg border p-3">
+			<div className="flex items-center justify-between">
+				<span className="font-medium text-muted-foreground text-xs">
+					خدمة {(index + 1).toLocaleString("ar-SA")}
+				</span>
+				<Button
+					type="button"
+					variant="ghost"
+					size="sm"
+					onClick={onRemove}
+					className="-my-1 text-muted-foreground"
+				>
+					<Trash2 />
+					حذف
+					<span className="sr-only">{service.name}</span>
+				</Button>
+			</div>
+			<div className="grid grid-cols-2 gap-3 sm:grid-cols-[2fr_1fr_1fr]">
+				<div className="col-span-2 sm:col-span-1">
+					<Field label="الخدمة" htmlFor={`${id}-name`}>
+						<Input
+							id={`${id}-name`}
+							value={service.name}
+							maxLength={80}
+							required
+							onChange={(e) => onChange({ name: e.target.value })}
+						/>
+					</Field>
+				</div>
+				<Field label="السعر (ريال)" htmlFor={`${id}-price`}>
+					<Input
+						id={`${id}-price`}
+						type="number"
+						dir="ltr"
+						min={0}
+						step="any"
+						required
+						value={Number.isNaN(service.priceSar) ? "" : service.priceSar}
+						onChange={(e) =>
+							onChange({
+								priceSar:
+									e.target.value === "" ? Number.NaN : Number(e.target.value),
+							})
+						}
+					/>
+				</Field>
+				<Field label="المدة (دقيقة)" htmlFor={`${id}-duration`}>
+					<Input
+						id={`${id}-duration`}
+						type="number"
+						dir="ltr"
+						min={1}
+						placeholder="اختياري"
+						value={service.durationMinutes ?? ""}
+						onChange={(e) =>
+							onChange({
+								durationMinutes: e.target.value ? Number(e.target.value) : null,
+							})
+						}
+					/>
+				</Field>
+			</div>
+			<div>
 				<Field label="ملاحظة" htmlFor={`${id}-note`}>
 					<Input
 						id={`${id}-note`}
