@@ -100,7 +100,7 @@ export function SalonForm({
 					<Field
 						label="كلمة المرور المبدئية"
 						htmlFor="password"
-						hint="٨ أحرف على الأقل"
+						hint="8 أحرف على الأقل"
 					>
 						<Input
 							id="password"

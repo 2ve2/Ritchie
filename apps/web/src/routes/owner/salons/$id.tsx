@@ -155,7 +155,7 @@ function ResetPassword({ salonId }: { salonId: string }) {
 			<Field
 				label="كلمة المرور الجديدة"
 				htmlFor="newPassword"
-				hint="٨ أحرف على الأقل"
+				hint="8 أحرف على الأقل"
 			>
 				<Input
 					id="newPassword"

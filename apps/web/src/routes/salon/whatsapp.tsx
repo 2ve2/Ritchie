@@ -93,7 +93,7 @@ function WhatsAppPage() {
 							) : (
 								<Loader2 className="size-8 animate-spin text-muted-foreground" />
 							)}
-							<ol className="list-[arabic-indic] space-y-1 ps-5 text-muted-foreground text-sm">
+							<ol className="list-decimal space-y-1 ps-5 text-muted-foreground text-sm">
 								<li>افتح الواتساب في جوالك.</li>
 								<li>اضغط على الإعدادات ثم «الأجهزة المرتبطة».</li>
 								<li>اضغط «ربط جهاز» وامسح الرمز.</li>

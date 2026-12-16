@@ -22,6 +22,7 @@ import {
 	dateLabel,
 	featureLabels,
 	limitLabel,
+	NUMBER_LOCALE,
 } from "@/lib/salon-labels";
 
 const layout = getRouteApi("/salon");
@@ -103,7 +104,7 @@ function SalonHome() {
 				<StatCard
 					icon={MessagesSquare}
 					label="تحتاج رد"
-					value={needsReply.toLocaleString("ar-SA")}
+					value={needsReply.toLocaleString(NUMBER_LOCALE)}
 					tone={needsReply > 0 ? "alert" : "default"}
 					footer={
 						<Link
@@ -119,7 +120,7 @@ function SalonHome() {
 				<StatCard
 					icon={Bot}
 					label="ردود المساعد هذا الشهر"
-					value={usage.messages.toLocaleString("ar-SA")}
+					value={usage.messages.toLocaleString(NUMBER_LOCALE)}
 					footer={
 						<Meter used={usage.messages} limit={salon.limits.monthlyMessages} />
 					}
@@ -127,7 +128,7 @@ function SalonHome() {
 				<StatCard
 					icon={Users}
 					label="عملاء رد عليهم"
-					value={usage.conversations.toLocaleString("ar-SA")}
+					value={usage.conversations.toLocaleString(NUMBER_LOCALE)}
 					footer={
 						<Meter
 							used={usage.conversations}
@@ -138,7 +139,7 @@ function SalonHome() {
 				<StatCard
 					icon={CalendarClock}
 					label="باقي على الاشتراك"
-					value={`${daysLeft.toLocaleString("ar-SA")} يوم`}
+					value={`${daysLeft.toLocaleString(NUMBER_LOCALE)} يوم`}
 					tone={daysLeft <= 7 ? "alert" : "default"}
 					footer={
 						<span className="text-muted-foreground">
@@ -158,7 +159,7 @@ function SalonHome() {
 						<p className="text-muted-foreground text-sm">
 							{remaining === 0
 								? "كل الخطوات مكتملة. المساعد يرد على عملائك."
-								: `باقي ${remaining.toLocaleString("ar-SA")} من ${steps.length.toLocaleString("ar-SA")} خطوات.`}
+								: `باقي ${remaining.toLocaleString(NUMBER_LOCALE)} من ${steps.length.toLocaleString(NUMBER_LOCALE)} خطوات.`}
 						</p>
 					</CardHeader>
 					<CardContent className="flex flex-col gap-1">

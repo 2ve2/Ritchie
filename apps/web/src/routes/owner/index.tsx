@@ -13,7 +13,12 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { api } from "@/lib/api";
-import { dateLabel, statusLabel, usageLabel } from "@/lib/salon-labels";
+import {
+	dateLabel,
+	NUMBER_LOCALE,
+	statusLabel,
+	usageLabel,
+} from "@/lib/salon-labels";
 import { whatsappStatusLabel } from "@/lib/whatsapp";
 
 export const Route = createFileRoute("/owner/")({
@@ -75,7 +80,7 @@ function SalonsPage() {
 									{stat.label}
 								</span>
 								<span className="font-bold text-3xl tracking-tight">
-									{stat.value.toLocaleString("ar-SA")}
+									{stat.value.toLocaleString(NUMBER_LOCALE)}
 								</span>
 							</div>
 							<span className="flex size-10 items-center justify-center rounded-xl bg-secondary text-primary">
@@ -126,7 +131,7 @@ function SalonsPage() {
 								/>
 							</dd>
 							<dt className="text-muted-foreground">تحويلات هذا الشهر</dt>
-							<dd>{salon.handoffs.toLocaleString("ar-SA")}</dd>
+							<dd>{salon.handoffs.toLocaleString(NUMBER_LOCALE)}</dd>
 						</dl>
 					</Link>
 				))}
@@ -199,7 +204,9 @@ function SalonsPage() {
 										limit={salon.limits.monthlyConversations}
 									/>
 								</TableCell>
-								<TableCell>{salon.handoffs.toLocaleString("ar-SA")}</TableCell>
+								<TableCell>
+									{salon.handoffs.toLocaleString(NUMBER_LOCALE)}
+								</TableCell>
 							</TableRow>
 						))}
 					</TableBody>

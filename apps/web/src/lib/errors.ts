@@ -3,7 +3,7 @@ import { apiErrorSchema } from "@ritchie/shared";
 /** Arabic text for API error codes the dashboards show to people. */
 const messages: Record<string, string> = {
 	invalid_credentials: "اسم المستخدم أو كلمة المرور غير صحيحة.",
-	locked: "محاولات كثيرة. حاول بعد ١٥ دقيقة.",
+	locked: "محاولات كثيرة. حاول بعد 15 دقيقة.",
 	account_inactive: "الحساب غير نشط. تواصل مع إدارة المنصة.",
 	unauthenticated: "سجّل دخولك أولاً.",
 	forbidden: "ليس لديك صلاحية.",

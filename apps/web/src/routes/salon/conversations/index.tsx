@@ -14,6 +14,7 @@ import {
 	stateLabel,
 	timeLabel,
 } from "@/lib/conversations";
+import { NUMBER_LOCALE } from "@/lib/salon-labels";
 
 export const Route = createFileRoute("/salon/conversations/")({
 	validateSearch: (search): { filter?: "needs_reply" } =>
@@ -49,7 +50,7 @@ function ConversationsPage() {
 					تحتاج رد
 					{needsReply > 0 ? (
 						<span className="rounded-full bg-destructive px-1.5 text-white text-xs leading-5">
-							{needsReply.toLocaleString("ar-SA")}
+							{needsReply.toLocaleString(NUMBER_LOCALE)}
 						</span>
 					) : null}
 				</FilterLink>

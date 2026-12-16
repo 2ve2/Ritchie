@@ -11,6 +11,7 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import { DATE_LOCALE } from "@/lib/salon-labels";
 
 type Status = { api: boolean; db: boolean; checkedAt: Date };
 
@@ -60,7 +61,9 @@ function StatusPage() {
 					<StatusRow label="الخادم" up={status.api} />
 					<StatusRow label="قاعدة البيانات" up={status.db} />
 					<div className="flex items-center justify-between pt-2 text-muted-foreground text-sm">
-						<span>آخر فحص: {status.checkedAt.toLocaleTimeString("ar-SA")}</span>
+						<span>
+							آخر فحص: {status.checkedAt.toLocaleTimeString(DATE_LOCALE)}
+						</span>
 						<Button variant="outline" size="sm" onClick={refresh}>
 							<RefreshCw />
 							تحديث

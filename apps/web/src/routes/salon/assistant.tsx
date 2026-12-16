@@ -37,6 +37,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import { readError } from "@/lib/errors";
+import { NUMBER_LOCALE } from "@/lib/salon-labels";
 
 export const Route = createFileRoute("/salon/assistant")({
 	loader: async () => {
@@ -386,7 +387,7 @@ function AssistantPage() {
 					<Field
 						label="المدة بالساعات"
 						htmlFor="handoffHours"
-						hint="من ١ إلى ١٦٨ (أسبوع)."
+						hint="من 1 إلى 168 (أسبوع)."
 					>
 						<Input
 							id="handoffHours"
@@ -421,7 +422,7 @@ function AssistantPage() {
 	);
 }
 
-/** A number field with its unit shown inside, e.g. "٢٥٠ ريال". */
+/** A number field with its unit shown inside, e.g. "250 ريال". */
 function UnitInput({
 	unit,
 	...props
@@ -470,7 +471,7 @@ function ServiceRow({
 		<div className="grid grid-cols-2 gap-3 rounded-xl border p-3 md:grid-cols-[2fr_1.3fr_1.3fr_2fr_2.5rem] md:items-end md:rounded-none md:border-0 md:p-0">
 			<div className="col-span-2 flex items-center justify-between md:hidden">
 				<span className="font-medium text-muted-foreground text-xs">
-					خدمة {(index + 1).toLocaleString("ar-SA")}
+					خدمة {(index + 1).toLocaleString(NUMBER_LOCALE)}
 				</span>
 			</div>
 			<div className="col-span-2 flex flex-col gap-2 md:col-span-1">

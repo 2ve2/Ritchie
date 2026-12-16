@@ -91,14 +91,12 @@ const halfHours = Array.from({ length: 48 }, (_, i) => {
 	return `${h}:${i % 2 ? "30" : "00"}`;
 });
 
-/** `14:30` → "٢:٣٠ م". */
+/** `14:30` → "2:30 م". */
 export function timeLabel12(value: string): string {
 	const [h = 0, m = 0] = value.split(":").map(Number);
 	const suffix = h < 12 ? "ص" : "م";
 	const hour = h % 12 === 0 ? 12 : h % 12;
-	return `${hour.toLocaleString("ar-SA")}:${String(m)
-		.padStart(2, "0")
-		.replace(/\d/g, (d) => Number(d).toLocaleString("ar-SA"))} ${suffix}`;
+	return `${hour}:${String(m).padStart(2, "0")} ${suffix}`;
 }
 
 /** A time field as a styled dropdown of half hours. */
