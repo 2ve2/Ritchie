@@ -1,7 +1,7 @@
 # 003 — Assistant replies
 
-- **Status:** In review
-- **Owner approval:** pending
+- **Status:** Approved
+- **Owner approval:** 2026-12-16 (PR #43)
 - **Depends on:** 002
 
 ## Problem
