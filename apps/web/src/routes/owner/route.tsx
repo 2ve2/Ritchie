@@ -7,7 +7,8 @@ export const Route = createFileRoute("/owner")({
 	beforeLoad: async () => ({ me: await requireRole("owner") }),
 	component: () => (
 		<AppShell
-			title="ريتشي — إدارة المنصة"
+			title="إدارة المنصة"
+			subtitle="إدارة المنصة"
 			nav={[
 				{ to: "/owner", label: "الصالونات", icon: Store },
 				{ to: "/owner/salons/new", label: "صالون جديد", icon: Plus },

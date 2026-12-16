@@ -2,6 +2,7 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { CircleCheck, Loader2, Smartphone, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import QRCode from "react-qr-code";
+import { PageHeader } from "@/components/app-shell";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -15,13 +16,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import {
 	formatPhone,
@@ -58,71 +53,79 @@ function WhatsAppPage() {
 	}
 
 	return (
-		<Card className="max-w-xl">
-			<CardHeader>
-				<div className="flex items-center justify-between gap-4">
-					<CardTitle>ربط الواتساب</CardTitle>
-					<Badge
-						variant={state.status === "connected" ? "default" : "secondary"}
-					>
-						{whatsappStatusLabel[state.status]}
-					</Badge>
-				</div>
-				<CardDescription>
-					المساعد يرد على عملائك من رقم الواتساب اللي تربطه هنا.
-				</CardDescription>
-			</CardHeader>
-			<CardContent className="flex flex-col gap-6">
-				{state.status === "connected" ? (
-					<div className="flex flex-col gap-4">
-						<p className="flex items-center gap-2">
-							<CircleCheck className="size-5 text-primary" />
-							مربوط بالرقم
-							<span dir="ltr" className="font-medium">
-								{formatPhone(state.phone)}
-							</span>
-						</p>
-						<UnlinkButton onConfirm={unlink} disabled={busy} />
+		<>
+			<PageHeader
+				title="الواتساب"
+				description="المساعد يرد على عملائك من رقم الواتساب اللي تربطه هنا."
+			/>
+			<Card className="max-w-xl">
+				<CardHeader>
+					<div className="flex items-center justify-between gap-4">
+						<CardTitle className="flex items-center gap-2">
+							<Smartphone className="size-5 text-primary" />
+							رقم الصالون
+						</CardTitle>
+						<Badge
+							variant={state.status === "connected" ? "success" : "secondary"}
+						>
+							{whatsappStatusLabel[state.status]}
+						</Badge>
 					</div>
-				) : state.status === "linking" ? (
-					<div className="flex flex-col items-center gap-4">
-						{qr ? (
-							<div className="rounded-lg bg-white p-4">
-								<QRCode value={qr} size={232} aria-label="رمز ربط الواتساب" />
-							</div>
-						) : (
-							<Loader2 className="size-8 animate-spin text-muted-foreground" />
-						)}
-						<ol className="list-decimal space-y-1 ps-5 text-muted-foreground text-sm">
-							<li>افتح الواتساب في جوالك.</li>
-							<li>اضغط على الإعدادات ثم «الأجهزة المرتبطة».</li>
-							<li>اضغط «ربط جهاز» وامسح الرمز.</li>
-						</ol>
-						<p className="text-muted-foreground text-xs">
-							الرمز يتجدد تلقائياً كل شوي.
-						</p>
-					</div>
-				) : (
-					<div className="flex flex-col gap-4">
-						{state.status === "disconnected" ? (
-							<p className="flex items-center gap-2 text-destructive text-sm">
-								<TriangleAlert className="size-4" />
-								انقطع ربط الواتساب. المساعد لا يرد على العملاء حتى تربطه مرة
-								ثانية.
+				</CardHeader>
+				<CardContent className="flex flex-col gap-6">
+					{state.status === "connected" ? (
+						<div className="flex flex-col gap-4">
+							<p className="flex items-center gap-2">
+								<CircleCheck className="size-5 text-primary" />
+								مربوط بالرقم
+								<span dir="ltr" className="font-medium">
+									{formatPhone(state.phone)}
+								</span>
 							</p>
-						) : (
-							<p className="flex items-center gap-2 text-muted-foreground text-sm">
-								<Smartphone className="size-4" />
-								لم يتم ربط رقم بعد.
+							<UnlinkButton onConfirm={unlink} disabled={busy} />
+						</div>
+					) : state.status === "linking" ? (
+						<div className="flex flex-col items-center gap-4">
+							{qr ? (
+								<div className="rounded-lg bg-white p-4">
+									<QRCode value={qr} size={232} aria-label="رمز ربط الواتساب" />
+								</div>
+							) : (
+								<Loader2 className="size-8 animate-spin text-muted-foreground" />
+							)}
+							<ol className="list-decimal space-y-1 ps-5 text-muted-foreground text-sm">
+								<li>افتح الواتساب في جوالك.</li>
+								<li>اضغط على الإعدادات ثم «الأجهزة المرتبطة».</li>
+								<li>اضغط «ربط جهاز» وامسح الرمز.</li>
+							</ol>
+							<p className="text-muted-foreground text-xs">
+								الرمز يتجدد تلقائياً كل شوي.
 							</p>
-						)}
-						<Button onClick={link} disabled={busy} className="self-start">
-							{state.status === "disconnected" ? "إعادة الربط" : "ربط الواتساب"}
-						</Button>
-					</div>
-				)}
-			</CardContent>
-		</Card>
+						</div>
+					) : (
+						<div className="flex flex-col gap-4">
+							{state.status === "disconnected" ? (
+								<p className="flex items-center gap-2 text-destructive text-sm">
+									<TriangleAlert className="size-4" />
+									انقطع ربط الواتساب. المساعد لا يرد على العملاء حتى تربطه مرة
+									ثانية.
+								</p>
+							) : (
+								<p className="flex items-center gap-2 text-muted-foreground text-sm">
+									<Smartphone className="size-4" />
+									لم يتم ربط رقم بعد.
+								</p>
+							)}
+							<Button onClick={link} disabled={busy} className="self-start">
+								{state.status === "disconnected"
+									? "إعادة الربط"
+									: "ربط الواتساب"}
+							</Button>
+						</div>
+					)}
+				</CardContent>
+			</Card>
+		</>
 	);
 }
 

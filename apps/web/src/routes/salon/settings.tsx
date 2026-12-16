@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { KeyRound } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { Field, FormError } from "@/components/app-shell";
+import { Field, FormError, PageHeader } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { readError } from "@/lib/errors";
@@ -40,53 +42,63 @@ function SettingsPage() {
 	}
 
 	return (
-		<form onSubmit={onSubmit} className="flex max-w-sm flex-col gap-4">
-			<h1 className="font-semibold text-xl">تغيير كلمة المرور</h1>
-			<Field label="كلمة المرور الحالية" htmlFor="currentPassword">
-				<Input
-					id="currentPassword"
-					name="currentPassword"
-					type="password"
-					autoComplete="current-password"
-					dir="ltr"
-					required
-				/>
-			</Field>
-			<Field
-				label="كلمة المرور الجديدة"
-				htmlFor="newPassword"
-				hint="٨ أحرف على الأقل"
-			>
-				<Input
-					id="newPassword"
-					name="newPassword"
-					type="password"
-					autoComplete="new-password"
-					dir="ltr"
-					minLength={8}
-					required
-				/>
-			</Field>
-			<Field label="تأكيد كلمة المرور الجديدة" htmlFor="confirm">
-				<Input
-					id="confirm"
-					name="confirm"
-					type="password"
-					autoComplete="new-password"
-					dir="ltr"
-					minLength={8}
-					required
-				/>
-			</Field>
-			<FormError message={error} />
-			{done ? (
-				<p className="text-sm">
-					تم تغيير كلمة المرور. تم تسجيل الخروج من الأجهزة الأخرى.
-				</p>
-			) : null}
-			<Button type="submit" className="self-start">
-				حفظ
-			</Button>
+		<form onSubmit={onSubmit} className="flex flex-col">
+			<PageHeader title="الإعدادات" description="حسابك وأمانه." />
+			<Card className="max-w-lg">
+				<CardHeader>
+					<CardTitle className="flex items-center gap-2">
+						<KeyRound className="size-5 text-primary" />
+						تغيير كلمة المرور
+					</CardTitle>
+				</CardHeader>
+				<CardContent className="flex flex-col gap-4">
+					<Field label="كلمة المرور الحالية" htmlFor="currentPassword">
+						<Input
+							id="currentPassword"
+							name="currentPassword"
+							type="password"
+							autoComplete="current-password"
+							dir="ltr"
+							required
+						/>
+					</Field>
+					<Field
+						label="كلمة المرور الجديدة"
+						htmlFor="newPassword"
+						hint="٨ أحرف على الأقل"
+					>
+						<Input
+							id="newPassword"
+							name="newPassword"
+							type="password"
+							autoComplete="new-password"
+							dir="ltr"
+							minLength={8}
+							required
+						/>
+					</Field>
+					<Field label="تأكيد كلمة المرور الجديدة" htmlFor="confirm">
+						<Input
+							id="confirm"
+							name="confirm"
+							type="password"
+							autoComplete="new-password"
+							dir="ltr"
+							minLength={8}
+							required
+						/>
+					</Field>
+					<FormError message={error} />
+					{done ? (
+						<p className="text-sm">
+							تم تغيير كلمة المرور. تم تسجيل الخروج من الأجهزة الأخرى.
+						</p>
+					) : null}
+					<Button type="submit" className="self-start">
+						حفظ
+					</Button>
+				</CardContent>
+			</Card>
 		</form>
 	);
 }

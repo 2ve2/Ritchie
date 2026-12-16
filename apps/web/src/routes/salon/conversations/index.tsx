@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { Bell, BellOff, Bot, MessagesSquare, User } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { PageHeader } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { api } from "@/lib/api";
@@ -34,10 +35,11 @@ function ConversationsPage() {
 
 	return (
 		<div className="flex flex-col gap-4">
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<h1 className="font-semibold text-xl">المحادثات</h1>
-				<NotificationsButton />
-			</div>
+			<PageHeader
+				title="المحادثات"
+				description="كل محادثات عملائك مع المساعد، وتتحدث لحالها."
+				actions={<NotificationsButton />}
+			/>
 
 			<nav
 				aria-label="تصفية المحادثات"

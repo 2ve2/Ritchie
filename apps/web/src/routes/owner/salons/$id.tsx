@@ -1,11 +1,18 @@
 import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
+import {
+	CirclePause,
+	CirclePlay,
+	KeyRound,
+	Smartphone,
+	Store,
+} from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { Field, FormError } from "@/components/app-shell";
+import { Field, FormError, PageHeader } from "@/components/app-shell";
 import { SalonForm } from "@/components/salon-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 import { api } from "@/lib/api";
 import { readError } from "@/lib/errors";
 import { statusLabel } from "@/lib/salon-labels";
@@ -32,54 +39,83 @@ function SalonPage() {
 	}
 
 	return (
-		<div className="flex flex-col gap-8">
-			<div className="flex flex-wrap items-center justify-between gap-4">
-				<div className="flex items-center gap-3">
-					<h1 className="font-semibold text-xl">{salon.name}</h1>
-					<Badge variant={salon.status === "active" ? "default" : "secondary"}>
-						{statusLabel[salon.status]}
-					</Badge>
+		<div className="flex flex-col gap-6">
+			<PageHeader
+				title={
+					<span className="flex items-center gap-3">
+						{salon.name}
+						<Badge
+							variant={salon.status === "active" ? "success" : "secondary"}
+						>
+							{statusLabel[salon.status]}
+						</Badge>
+					</span>
+				}
+				description={
+					<>
+						اسم المستخدم: <bdi dir="ltr">{salon.ownerUsername}</bdi>
+					</>
+				}
+				actions={
+					salon.status === "suspended" ? (
+						<Button variant="outline" onClick={() => setSuspended(false)}>
+							<CirclePlay />
+							إعادة التفعيل
+						</Button>
+					) : (
+						<Button variant="destructive" onClick={() => setSuspended(true)}>
+							<CirclePause />
+							إيقاف الصالون
+						</Button>
+					)
+				}
+			/>
+
+			<div className="grid items-start gap-6 lg:grid-cols-[1.3fr_1fr]">
+				<Card>
+					<CardHeader>
+						<CardTitle className="flex items-center gap-2">
+							<Store className="size-5 text-primary" />
+							الاشتراك والصلاحيات
+						</CardTitle>
+					</CardHeader>
+					<CardContent>
+						<SalonForm
+							key={salon.id}
+							initial={salon}
+							withAccount={false}
+							submitLabel="حفظ التعديلات"
+							onSubmit={async (values) => {
+								const res = await api.api.owner.salons[":id"].$patch({
+									param,
+									json: values,
+								});
+								if (!res.ok) return (await readError(res)).message;
+								await router.invalidate();
+								return null;
+							}}
+						/>
+					</CardContent>
+				</Card>
+
+				<div className="flex flex-col gap-6">
+					<Card>
+						<CardContent>
+							<WhatsAppSection
+								salonId={salon.id}
+								status={whatsapp.status}
+								phone={whatsapp.phone}
+								limits={salon.sendLimits}
+							/>
+						</CardContent>
+					</Card>
+					<Card>
+						<CardContent>
+							<ResetPassword salonId={salon.id} />
+						</CardContent>
+					</Card>
 				</div>
-				{salon.status === "suspended" ? (
-					<Button variant="outline" onClick={() => setSuspended(false)}>
-						إعادة التفعيل
-					</Button>
-				) : (
-					<Button variant="destructive" onClick={() => setSuspended(true)}>
-						إيقاف الصالون
-					</Button>
-				)}
 			</div>
-			<p className="text-muted-foreground text-sm">
-				اسم المستخدم: <span dir="ltr">{salon.ownerUsername}</span>
-			</p>
-
-			<SalonForm
-				key={salon.id}
-				initial={salon}
-				withAccount={false}
-				submitLabel="حفظ التعديلات"
-				onSubmit={async (values) => {
-					const res = await api.api.owner.salons[":id"].$patch({
-						param,
-						json: values,
-					});
-					if (!res.ok) return (await readError(res)).message;
-					await router.invalidate();
-					return null;
-				}}
-			/>
-
-			<Separator />
-			<WhatsAppSection
-				salonId={salon.id}
-				status={whatsapp.status}
-				phone={whatsapp.phone}
-				limits={salon.sendLimits}
-			/>
-
-			<Separator />
-			<ResetPassword salonId={salon.id} />
 		</div>
 	);
 }
@@ -112,7 +148,10 @@ function ResetPassword({ salonId }: { salonId: string }) {
 
 	return (
 		<form onSubmit={onSubmit} className="flex max-w-lg flex-col gap-4">
-			<h2 className="font-medium">إعادة تعيين كلمة المرور</h2>
+			<h2 className="flex items-center gap-2 font-semibold">
+				<KeyRound className="size-5 text-primary" />
+				إعادة تعيين كلمة المرور
+			</h2>
 			<Field
 				label="كلمة المرور الجديدة"
 				htmlFor="newPassword"
@@ -189,7 +228,10 @@ function WhatsAppSection({
 	return (
 		<section className="flex max-w-lg flex-col gap-4">
 			<div className="flex flex-wrap items-center justify-between gap-3">
-				<h2 className="font-medium">الواتساب</h2>
+				<h2 className="flex items-center gap-2 font-semibold">
+					<Smartphone className="size-5 text-primary" />
+					الواتساب
+				</h2>
 				<div className="flex items-center gap-3">
 					{phone ? (
 						<span dir="ltr" className="text-muted-foreground text-sm">
