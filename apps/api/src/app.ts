@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { logger } from "hono/logger";
 import { LoginLimiter } from "./auth/login-limiter.ts";
+import { SalonEvents } from "./events.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { ownerRoutes } from "./routes/owner.ts";
@@ -23,6 +24,8 @@ export type AppDeps = {
 	secureCookies?: boolean;
 	/** The WhatsApp manager; absent in tests that do not need it. */
 	whatsapp?: WhatsAppPort;
+	/** Live events for salon dashboards. */
+	events?: SalonEvents;
 	/** Whether a Gemini key is configured, so the assistant can reply. */
 	assistantAvailable?: boolean;
 	/** Log one line per request. Off in tests. */
@@ -41,6 +44,7 @@ export function createApp({
 	secureCookies = false,
 	whatsapp = noWhatsApp,
 	assistantAvailable = false,
+	events = new SalonEvents(),
 	logRequests = false,
 	webDistDir,
 }: AppDeps) {
@@ -65,7 +69,7 @@ export function createApp({
 		.route("/api/owner", ownerRoutes({ db, now, whatsapp }))
 		.route(
 			"/api/salon",
-			salonRoutes({ db, now, whatsapp, assistantAvailable }),
+			salonRoutes({ db, now, whatsapp, assistantAvailable, events }),
 		);
 }
 

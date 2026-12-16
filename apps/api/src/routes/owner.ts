@@ -15,6 +15,7 @@ import {
 	resetSalonPassword,
 	updateSalon,
 } from "../accounts/salons.ts";
+import { monthlyHandoffsBySalon } from "../assistant/conversations.ts";
 import { monthlyUsageBySalon } from "../assistant/settings.ts";
 import { type AuthEnv, requireAuth } from "../auth/middleware.ts";
 import { jsonBody } from "../validate.ts";
@@ -43,9 +44,10 @@ export function ownerRoutes({
 	return new Hono<AuthEnv>()
 		.use(requireAuth(db, now, "owner"))
 		.get("/salons", async (c) => {
-			const [salons, usage] = await Promise.all([
+			const [salons, usage, handoffs] = await Promise.all([
 				listSalons(db, now()),
 				monthlyUsageBySalon(db, now()),
+				monthlyHandoffsBySalon(db, now()),
 			]);
 			return c.json(
 				{
@@ -53,6 +55,7 @@ export function ownerRoutes({
 						...salon,
 						whatsapp: whatsapp.state(salon.id).status,
 						usage: usage.get(salon.id) ?? { messages: 0, conversations: 0 },
+						handoffs: handoffs.get(salon.id) ?? 0,
 					})),
 				},
 				200,

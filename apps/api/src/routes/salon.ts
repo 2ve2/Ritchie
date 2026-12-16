@@ -9,8 +9,10 @@ import {
 	saveAssistantSettings,
 } from "../assistant/settings.ts";
 import { type AuthEnv, requireAuth } from "../auth/middleware.ts";
+import type { SalonEvents } from "../events.ts";
 import { jsonBody } from "../validate.ts";
 import type { WhatsAppPort } from "../whatsapp/port.ts";
+import { conversationRoutes } from "./conversations.ts";
 
 /** Keeps proxies from closing a quiet event stream. Not a database query. */
 const KEEPALIVE_MS = 20_000;
@@ -21,10 +23,13 @@ export function salonRoutes({
 	now,
 	whatsapp,
 	assistantAvailable,
+	events,
 }: {
 	db: Db;
 	now: () => Date;
 	whatsapp: WhatsAppPort;
+	/** Live dashboard events (spec 004, FR-8). */
+	events: SalonEvents;
 	/** Whether a Gemini key is configured (spec 003, FR-13). */
 	assistantAvailable: boolean;
 }) {
@@ -52,6 +57,29 @@ export function salonRoutes({
 			const assistant = c.req.valid("json");
 			await saveAssistantSettings(db, salonIdOf(c.get("auth")), assistant);
 			return c.json({ assistant }, 200);
+		})
+		.route("/conversations", conversationRoutes({ db, now, events }))
+		.get("/events", (c) => {
+			// Conversation changes and handoffs pushed while the dashboard is
+			// open (spec 004, FR-8). No database query on a timer (NFR-1).
+			const salonId = salonIdOf(c.get("auth"));
+			return streamSSE(c, async (stream) => {
+				let open = true;
+				const unsubscribe = events.subscribe(salonId, (event) => {
+					void stream.writeSSE({
+						event: event.type,
+						data: JSON.stringify(event),
+					});
+				});
+				stream.onAbort(() => {
+					open = false;
+					unsubscribe();
+				});
+				while (open) {
+					await stream.sleep(KEEPALIVE_MS);
+					if (open) await stream.write(": keepalive\n\n");
+				}
+			});
 		})
 		.get("/whatsapp", (c) => {
 			return c.json(whatsapp.state(salonIdOf(c.get("auth"))), 200);
