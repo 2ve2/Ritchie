@@ -17,6 +17,7 @@ import { Route as StatusRouteImport } from './routes/status'
 import { Route as OwnerIndexRouteImport } from './routes/owner/index'
 import { Route as SalonIndexRouteImport } from './routes/salon/index'
 import { Route as SalonSettingsRouteImport } from './routes/salon/settings'
+import { Route as SalonWhatsappRouteImport } from './routes/salon/whatsapp'
 import { Route as OwnerSalonsIdRouteImport } from './routes/owner/salons/$id'
 import { Route as OwnerSalonsNewRouteImport } from './routes/owner/salons/new'
 
@@ -60,6 +61,11 @@ const SalonSettingsRoute = SalonSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => SalonRouteRoute,
 } as any)
+const SalonWhatsappRoute = SalonWhatsappRouteImport.update({
+  id: '/whatsapp',
+  path: '/whatsapp',
+  getParentRoute: () => SalonRouteRoute,
+} as any)
 const OwnerSalonsIdRoute = OwnerSalonsIdRouteImport.update({
   id: '/salons/$id',
   path: '/salons/$id',
@@ -78,6 +84,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/status': typeof StatusRoute
   '/salon/settings': typeof SalonSettingsRoute
+  '/salon/whatsapp': typeof SalonWhatsappRoute
   '/owner/': typeof OwnerIndexRoute
   '/salon/': typeof SalonIndexRoute
   '/owner/salons/$id': typeof OwnerSalonsIdRoute
@@ -88,6 +95,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/status': typeof StatusRoute
   '/salon/settings': typeof SalonSettingsRoute
+  '/salon/whatsapp': typeof SalonWhatsappRoute
   '/owner': typeof OwnerIndexRoute
   '/salon': typeof SalonIndexRoute
   '/owner/salons/$id': typeof OwnerSalonsIdRoute
@@ -101,6 +109,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/status': typeof StatusRoute
   '/salon/settings': typeof SalonSettingsRoute
+  '/salon/whatsapp': typeof SalonWhatsappRoute
   '/owner/': typeof OwnerIndexRoute
   '/salon/': typeof SalonIndexRoute
   '/owner/salons/$id': typeof OwnerSalonsIdRoute
@@ -115,6 +124,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/status'
     | '/salon/settings'
+    | '/salon/whatsapp'
     | '/owner/'
     | '/salon/'
     | '/owner/salons/$id'
@@ -125,6 +135,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/status'
     | '/salon/settings'
+    | '/salon/whatsapp'
     | '/owner'
     | '/salon'
     | '/owner/salons/$id'
@@ -137,6 +148,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/status'
     | '/salon/settings'
+    | '/salon/whatsapp'
     | '/owner/'
     | '/salon/'
     | '/owner/salons/$id'
@@ -209,6 +221,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SalonSettingsRouteImport
       parentRoute: typeof SalonRouteRoute
     }
+    '/salon/whatsapp': {
+      id: '/salon/whatsapp'
+      path: '/whatsapp'
+      fullPath: '/salon/whatsapp'
+      preLoaderRoute: typeof SalonWhatsappRouteImport
+      parentRoute: typeof SalonRouteRoute
+    }
     '/owner/salons/$id': {
       id: '/owner/salons/$id'
       path: '/salons/$id'
@@ -244,11 +263,13 @@ const OwnerRouteRouteWithChildren = OwnerRouteRoute._addFileChildren(
 
 interface SalonRouteRouteChildren {
   SalonSettingsRoute: typeof SalonSettingsRoute
+  SalonWhatsappRoute: typeof SalonWhatsappRoute
   SalonIndexRoute: typeof SalonIndexRoute
 }
 
 const SalonRouteRouteChildren: SalonRouteRouteChildren = {
   SalonSettingsRoute: SalonSettingsRoute,
+  SalonWhatsappRoute: SalonWhatsappRoute,
   SalonIndexRoute: SalonIndexRoute,
 }
 

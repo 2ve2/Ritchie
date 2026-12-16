@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/table";
 import { api } from "@/lib/api";
 import { dateLabel, limitLabel, statusLabel } from "@/lib/salon-labels";
+import { whatsappStatusLabel } from "@/lib/whatsapp";
 
 export const Route = createFileRoute("/owner/")({
 	loader: async () => {
@@ -42,6 +43,7 @@ function SalonsPage() {
 					<TableHead>الصالون</TableHead>
 					<TableHead>اسم المستخدم</TableHead>
 					<TableHead>الحالة</TableHead>
+					<TableHead>الواتساب</TableHead>
 					<TableHead>ينتهي الاشتراك</TableHead>
 					<TableHead>الرسائل شهرياً</TableHead>
 				</TableRow>
@@ -66,6 +68,19 @@ function SalonsPage() {
 								variant={salon.status === "active" ? "default" : "secondary"}
 							>
 								{statusLabel[salon.status]}
+							</Badge>
+						</TableCell>
+						<TableCell>
+							<Badge
+								variant={
+									salon.whatsapp === "connected"
+										? "default"
+										: salon.whatsapp === "disconnected"
+											? "destructive"
+											: "outline"
+								}
+							>
+								{whatsappStatusLabel[salon.whatsapp]}
 							</Badge>
 						</TableCell>
 						<TableCell>{dateLabel(salon.subscriptionEndsOn)}</TableCell>
