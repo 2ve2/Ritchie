@@ -9,7 +9,7 @@
 	],
 	"scripts": {
 		"dev": "bun run --parallel dev:api dev:web",
-		"dev:api": "bun run --cwd apps/api dev",
+		"dev:api": "bun --watch apps/api/src/index.ts",
 		"dev:web": "bun run --cwd apps/web dev",
 		"build": "bun run --filter @ritchie/web build",
 		"check": "bun run lint && bun run typecheck && bun run test",
