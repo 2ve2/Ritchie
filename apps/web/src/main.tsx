@@ -3,9 +3,14 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { Direction } from "radix-ui";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { PageError, PageNotFound } from "./components/error-states.tsx";
 import { routeTree } from "./routeTree.gen.ts";
 
-const router = createRouter({ routeTree });
+const router = createRouter({
+	routeTree,
+	defaultErrorComponent: PageError,
+	defaultNotFoundComponent: PageNotFound,
+});
 
 declare module "@tanstack/react-router" {
 	interface Register {

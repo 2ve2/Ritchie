@@ -115,7 +115,7 @@ export function AppShell({
 						key={item.to}
 						to={item.to}
 						activeOptions={{ exact: item.exact ?? true }}
-						className="group flex min-w-0 flex-1 flex-col items-center gap-1 py-2 text-muted-foreground text-xs data-[status=active]:font-medium data-[status=active]:text-primary"
+						className="group flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-muted-foreground text-xs data-[status=active]:font-medium data-[status=active]:text-primary"
 					>
 						<span className="relative flex h-7 w-12 items-center justify-center rounded-full group-data-[status=active]:bg-secondary">
 							<item.icon className="size-5" aria-hidden />

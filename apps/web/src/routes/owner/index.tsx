@@ -85,7 +85,54 @@ function SalonsPage() {
 					</Card>
 				))}
 			</div>
-			<Card className="overflow-hidden py-0">
+			{/* Phones: one card per salon instead of a wide table. */}
+			<div className="flex flex-col gap-3 md:hidden">
+				{salons.map((salon) => (
+					<Link
+						key={salon.id}
+						to="/owner/salons/$id"
+						params={{ id: salon.id }}
+						className="rounded-xl border bg-card p-4 shadow-xs"
+					>
+						<div className="flex items-center gap-3">
+							<span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary font-semibold text-primary">
+								{salon.name.replace(/^صالون\s+/, "").charAt(0)}
+							</span>
+							<div className="flex min-w-0 flex-1 flex-col">
+								<span className="truncate font-medium">{salon.name}</span>
+								<bdi
+									dir="ltr"
+									className="self-start text-muted-foreground text-xs"
+								>
+									{salon.ownerUsername}
+								</bdi>
+							</div>
+							<Badge
+								variant={salon.status === "active" ? "success" : "secondary"}
+							>
+								{statusLabel[salon.status]}
+							</Badge>
+						</div>
+						<dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+							<dt className="text-muted-foreground">الواتساب</dt>
+							<dd>{whatsappStatusLabel[salon.whatsapp]}</dd>
+							<dt className="text-muted-foreground">ينتهي الاشتراك</dt>
+							<dd>{dateLabel(salon.subscriptionEndsOn)}</dd>
+							<dt className="text-muted-foreground">ردود هذا الشهر</dt>
+							<dd>
+								<UsageCell
+									used={salon.usage.messages}
+									limit={salon.limits.monthlyMessages}
+								/>
+							</dd>
+							<dt className="text-muted-foreground">تحويلات هذا الشهر</dt>
+							<dd>{salon.handoffs.toLocaleString("ar-SA")}</dd>
+						</dl>
+					</Link>
+				))}
+			</div>
+
+			<Card className="hidden overflow-hidden py-0 md:block">
 				<Table>
 					<TableHeader className="bg-muted/50">
 						<TableRow>

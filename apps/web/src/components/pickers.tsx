@@ -30,12 +30,15 @@ export function DatePicker({
 	id,
 	name,
 	defaultValue,
-	required,
+	invalid = false,
+	onChange,
 }: {
 	id: string;
 	name: string;
 	defaultValue?: string | undefined;
-	required?: boolean;
+	/** Marks the field when the form needs a date and none was chosen. */
+	invalid?: boolean;
+	onChange?: (value: string) => void;
 }) {
 	const [value, setValue] = useState(defaultValue ?? "");
 	const [open, setOpen] = useState(false);
@@ -46,7 +49,8 @@ export function DatePicker({
 					id={id}
 					type="button"
 					variant="outline"
-					className="h-10 w-full justify-between font-normal"
+					aria-invalid={invalid || undefined}
+					className="h-10 w-full justify-between font-normal aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20"
 				>
 					{value ? (
 						dateLabel(value)
@@ -68,13 +72,15 @@ export function DatePicker({
 					defaultMonth={value ? toDate(value) : new Date()}
 					onSelect={(date) => {
 						if (!date) return;
-						setValue(toValue(date));
+						const next = toValue(date);
+						setValue(next);
+						onChange?.(next);
 						setOpen(false);
 					}}
 					className="[--cell-size:--spacing(9)]"
 				/>
 			</PopoverContent>
-			<input type="hidden" name={name} value={value} required={required} />
+			<input type="hidden" name={name} value={value} />
 		</Popover>
 	);
 }

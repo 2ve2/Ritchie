@@ -1,5 +1,10 @@
 import type { MessageDto } from "@ritchie/shared";
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	Link,
+	notFound,
+	useRouter,
+} from "@tanstack/react-router";
 import { cn } from "cn";
 import { ArrowRight, Bot, CircleAlert, Hand, User } from "lucide-react";
 import { useState } from "react";
@@ -21,6 +26,8 @@ export const Route = createFileRoute("/salon/conversations/$id")({
 		const res = await api.api.salon.conversations[":id"].$get({
 			param: { id: params.id },
 		});
+		// Another salon's or a deleted conversation is simply not found.
+		if (res.status === 404) throw notFound();
 		if (!res.ok) throw new Error("could not load the conversation");
 		return res.json();
 	},
