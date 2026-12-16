@@ -19,25 +19,23 @@ flowchart LR
 
 ## Gemini
 
-Plain `fetch`, no SDK (owner decision). Google's recommended API for new projects is the Interactions API; `generateContent` still works and is the fallback if the Interactions API misbehaves.
+Plain `fetch`, no SDK (owner decision), to `generateContent`. It is stateless: the whole conversation goes in each request and nothing is kept at Google between calls.
 
 ```text
-POST https://generativelanguage.googleapis.com/v1beta/interactions
+POST https://generativelanguage.googleapis.com/v1beta/models/<GEMINI_MODEL>:generateContent
   x-goog-api-key: GEMINI_API_KEY
-  Api-Revision: 2026-05-20
   {
-    model: GEMINI_MODEL,
-    store: false,                         -- nothing kept at Google between calls
-    system_instruction: "<rules + salon information + now in Riyadh>",
-    input: [ { type: "user_input" | "model_output", content: [{ type: "text", text }] }, ... ],
-    generation_config: { thinking_level: "low", max_output_tokens: 600 }
+    systemInstruction: { parts: [{ text: "<rules + salon information + now in Riyadh>" }] },
+    contents: [ { role: "user" | "model", parts: [{ text }] }, ... ],
+    generationConfig: { maxOutputTokens: 600, thinkingConfig: { thinkingLevel: "low" } }
   }
-→ reply = last "model_output" step's text; status "completed"
+→ reply = candidates[0] text parts (thoughts skipped), only when finishReason is STOP
 ```
 
-- Timeout 30 s (`AbortSignal.timeout`). Any error, non-completed status, or empty text → no reply, one log line with salon id and status only.
+- Timeout 30 s (`AbortSignal.timeout`). Any error status, block, other finish reason, or empty text → no reply, one log line with the status only.
 - Default model `gemini-4-hydrogen` (Google's current default general-purpose model, stable). `GEMINI_MODEL` overrides it, e.g. `gemini-3.5-flash-lite` for lower cost.
-- The request shape is checked against a real key in T2 before the responder depends on it.
+- Google recommends the newer Interactions API for new projects, but in testing on 2026-12-16 it returned 503 for `gemini-4-hydrogen` on every try while `generateContent` answered every time. We can move later behind the same function.
+- Free tier, as seen in testing: `gemini-4-hydrogen` allows 5 requests a minute and 20 a day, enough only for a few checks. Real salons need billing enabled (also so Google does not use customer messages to improve its products).
 
 ## Prompt
 
@@ -128,5 +126,5 @@ Env (`env.ts`, `.env.example`): `GEMINI_API_KEY` optional; `GEMINI_MODEL` defaul
 ## Risks
 
 - **Model quality in dialect.** Mitigation: rules in the prompt, the owner can switch models by env.
-- **Interactions API is new.** Mitigation: small client behind one function; `generateContent` as fallback.
+- **Free-tier limits.** Real salons need a billed key; the platform owner enables billing before the first real salon.
 - **WhatsApp bans for bot-like replies.** Mitigation: 002 limits apply to every reply.
