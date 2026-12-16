@@ -4,6 +4,8 @@ const envSchema = z.object({
 	DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
 	NEON_LOCAL_PROXY: z.string().min(1).optional(),
 	PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
+	/** Per-salon WhatsApp session files (spec 002). A Docker volume in production. */
+	WHATSAPP_DATA_DIR: z.string().min(1).default("./data/whatsapp"),
 	NODE_ENV: z
 		.enum(["development", "test", "production"])
 		.default("development"),
