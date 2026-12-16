@@ -31,6 +31,7 @@ function SalonLayout() {
 			title={me.salon?.name ?? "ريتشي"}
 			nav={[
 				{ to: "/salon", label: "الرئيسية" },
+				{ to: "/salon/assistant", label: "المساعد" },
 				{ to: "/salon/whatsapp", label: "الواتساب" },
 				{ to: "/salon/settings", label: "الإعدادات" },
 			]}
