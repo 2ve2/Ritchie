@@ -44,6 +44,7 @@ describe.skipIf(!db)("WhatsApp tables", () => {
 			salonId: salon.id,
 			waMessageId: "ABC123",
 			direction: "in" as const,
+			author: "customer" as const,
 			kind: "text" as const,
 			body: "مرحبا",
 			sentAt: new Date(),

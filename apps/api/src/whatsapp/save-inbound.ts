@@ -1,4 +1,10 @@
-import { conversations, type Db, messages, salons } from "@ritchie/db";
+import {
+	conversations,
+	type Db,
+	type messageAuthors,
+	messages,
+	salons,
+} from "@ritchie/db";
 import { eq, sql } from "drizzle-orm";
 import { isSalonActive } from "../auth/session.ts";
 import type { Inbound } from "./inbound.ts";
@@ -17,7 +23,9 @@ export async function salonIsActive(
 	return salon ? isSalonActive(salon, now) : false;
 }
 
-export type StoredMessage = Inbound & { direction: "in" | "out" };
+export type StoredMessage = Inbound & {
+	author: (typeof messageAuthors)[number];
+};
 
 /** Stores a customer's message (spec 002, FR-7). False when already stored. */
 export function saveInbound(
@@ -25,7 +33,7 @@ export function saveInbound(
 	salonId: string,
 	message: Inbound,
 ): Promise<boolean> {
-	return saveMessage(db, salonId, { ...message, direction: "in" });
+	return saveMessage(db, salonId, { ...message, author: "customer" });
 }
 
 /**
@@ -62,7 +70,8 @@ export async function saveMessage(
 				conversationId: conversation.id,
 				salonId,
 				waMessageId: message.waMessageId,
-				direction: message.direction,
+				direction: message.author === "customer" ? "in" : "out",
+				author: message.author,
 				kind: message.kind,
 				body: message.body,
 				sentAt: message.sentAt,

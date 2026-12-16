@@ -252,7 +252,7 @@ export class WhatsAppManager {
 					kind: "text",
 					body: text,
 					sentAt: this.#now(),
-					direction: "out",
+					author: "assistant",
 				}).catch((error: unknown) => {
 					console.error(
 						"[whatsapp] sent a reply but could not store it",

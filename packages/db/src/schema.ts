@@ -1,9 +1,15 @@
-import { userRoles } from "@ritchie/shared";
+import {
+	type AssistantSettings,
+	defaultAssistantSettings,
+	userRoles,
+} from "@ritchie/shared";
 import { relations, sql } from "drizzle-orm";
 import {
 	boolean,
 	check,
+	index,
 	integer,
+	jsonb,
 	pgTable,
 	text,
 	timestamp,
@@ -90,6 +96,8 @@ export const sessions = pgTable("sessions", {
 });
 
 export const messageDirections = ["in", "out"] as const;
+/** Who wrote a message (spec 003): the customer, the assistant, or the salon from its own phone. */
+export const messageAuthors = ["customer", "assistant", "salon"] as const;
 export const messageKinds = [
 	"text",
 	"image",
@@ -112,6 +120,8 @@ export const conversations = pgTable(
 		customerJid: text().notNull(),
 		customerName: text(),
 		lastMessageAt: instant().notNull(),
+		/** The assistant stays silent here until then: the salon wrote from its phone (spec 003, FR-7). */
+		pausedUntil: instant(),
 		createdAt: instant().notNull().defaultNow(),
 	},
 	(t) => [
@@ -131,6 +141,7 @@ export const messages = pgTable(
 			.references(() => salons.id, { onDelete: "cascade" }),
 		waMessageId: text().notNull(),
 		direction: text({ enum: messageDirections }).notNull(),
+		author: text({ enum: messageAuthors }).notNull(),
 		kind: text({ enum: messageKinds }).notNull(),
 		/** Text, or a caption for media. Media content itself is not stored. */
 		body: text(),
@@ -142,8 +153,46 @@ export const messages = pgTable(
 		uniqueIndex("messages_salon_wa_id").on(t.salonId, t.waMessageId),
 		check("messages_direction_valid", sql`${t.direction} in ('in', 'out')`),
 		check(
+			"messages_author_valid",
+			sql`${t.author} in ('customer', 'assistant', 'salon')`,
+		),
+		// Monthly usage counts the assistant's replies (spec 003, FR-10, FR-11).
+		index("messages_salon_author_sent").on(t.salonId, t.author, t.sentAt),
+		check(
 			"messages_kind_valid",
 			sql`${t.kind} in ('text', 'image', 'audio', 'video', 'document', 'sticker', 'other')`,
+		),
+	],
+);
+
+type Hours = AssistantSettings["hours"];
+type Services = AssistantSettings["services"];
+
+/** What the salon owner tells the assistant (spec 003, FR-1, FR-2, FR-7). One row per salon. */
+export const assistants = pgTable(
+	"assistants",
+	{
+		salonId: uuid()
+			.primaryKey()
+			.references(() => salons.id, { onDelete: "cascade" }),
+		enabled: boolean().notNull().default(false),
+		services: jsonb().$type<Services>().notNull().default([]),
+		hours: jsonb().$type<Hours>().notNull().default({}),
+		address: text().notNull().default(""),
+		mapUrl: text().notNull().default(""),
+		instructions: text().notNull().default(""),
+		handoffHours: integer()
+			.notNull()
+			.default(defaultAssistantSettings.handoffHours),
+		updatedAt: instant()
+			.notNull()
+			.defaultNow()
+			.$onUpdate(() => new Date()),
+	},
+	(t) => [
+		check(
+			"assistants_handoff_hours_range",
+			sql`${t.handoffHours} between 1 and 168`,
 		),
 	],
 );
@@ -185,3 +234,4 @@ export type User = typeof users.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
 export type Conversation = typeof conversations.$inferSelect;
 export type Message = typeof messages.$inferSelect;
+export type Assistant = typeof assistants.$inferSelect;
