@@ -36,6 +36,11 @@ export function toSalonDto(
 			monthlyMessages: salon.monthlyMessageLimit,
 			monthlyConversations: salon.monthlyConversationLimit,
 		},
+		sendLimits: {
+			minDelaySeconds: Math.round(salon.waMinDelayMs / 1000),
+			maxDelaySeconds: Math.round(salon.waMaxDelayMs / 1000),
+			maxPerMinute: salon.waMaxPerMinute,
+		},
 		createdAt: salon.createdAt.toISOString(),
 	};
 }
@@ -126,6 +131,11 @@ export async function updateSalon(
 	}
 	if (limits?.monthlyConversations !== undefined) {
 		set.monthlyConversationLimit = limits.monthlyConversations;
+	}
+	if (input.sendLimits) {
+		set.waMinDelayMs = input.sendLimits.minDelaySeconds * 1000;
+		set.waMaxDelayMs = input.sendLimits.maxDelaySeconds * 1000;
+		set.waMaxPerMinute = input.sendLimits.maxPerMinute;
 	}
 
 	if (Object.keys(set).length > 0) {

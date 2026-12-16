@@ -32,6 +32,10 @@ const notFound = apiError("not_found", "Salon not found.");
 export type SalonConnections = {
 	stop(salonId: string): void;
 	resume(salonId: string): void;
+	setLimits(
+		salonId: string,
+		limits: { minDelayMs: number; maxDelayMs: number; maxPerMinute: number },
+	): void;
 };
 
 /** Platform owner only (FR-4). */
@@ -71,6 +75,12 @@ export function ownerRoutes({
 				now(),
 			);
 			if (!salon) return c.json(notFound, 404);
+			const { sendLimits } = salon;
+			whatsapp?.setLimits(salon.id, {
+				minDelayMs: sendLimits.minDelaySeconds * 1000,
+				maxDelayMs: sendLimits.maxDelaySeconds * 1000,
+				maxPerMinute: sendLimits.maxPerMinute,
+			});
 			// Suspending or expiring closes WhatsApp; reactivating reconnects it.
 			if (salon.status === "active") whatsapp?.resume(salon.id);
 			else whatsapp?.stop(salon.id);

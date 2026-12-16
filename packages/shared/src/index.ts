@@ -15,6 +15,7 @@ export {
 	type SalonDto,
 	type SalonStatus,
 	salonStatuses,
+	sendLimitsSchema,
 	type UpdateSalonInput,
 	updateSalonSchema,
 } from "./salons.ts";

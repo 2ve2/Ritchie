@@ -136,6 +136,7 @@ describe.skipIf(!db)("owner and salon API", () => {
 			whatsapp: {
 				stop: (id) => calls.push(`stop ${id}`),
 				resume: (id) => calls.push(`resume ${id}`),
+				setLimits: () => {},
 			},
 		});
 		owner = await login("owner", "owner-password");
@@ -151,6 +152,64 @@ describe.skipIf(!db)("owner and salon API", () => {
 			`resume ${salon.id}`,
 			`stop ${salon.id}`,
 		]);
+	});
+
+	test("owner sets WhatsApp sending limits; the manager gets them at once", async () => {
+		const limits: unknown[] = [];
+		app = createApp({
+			db,
+			whatsapp: {
+				stop: () => {},
+				resume: () => {},
+				setLimits: (id, l) => limits.push({ id, ...l }),
+			},
+		});
+		owner = await login("owner", "owner-password");
+		const { salon } = await seedSalon(db);
+		const path = `/api/owner/salons/${salon.id}`;
+
+		const fresh = await salonOf(await call(owner, path));
+		expect(fresh.sendLimits).toEqual({
+			minDelaySeconds: 1,
+			maxDelaySeconds: 4,
+			maxPerMinute: 20,
+		});
+
+		const updated = await salonOf(
+			await call(owner, path, {
+				method: "PATCH",
+				body: {
+					sendLimits: {
+						minDelaySeconds: 3,
+						maxDelaySeconds: 8,
+						maxPerMinute: 10,
+					},
+				},
+			}),
+		);
+		expect(updated.sendLimits).toEqual({
+			minDelaySeconds: 3,
+			maxDelaySeconds: 8,
+			maxPerMinute: 10,
+		});
+		expect(limits.at(-1)).toEqual({
+			id: salon.id,
+			minDelayMs: 3000,
+			maxDelayMs: 8000,
+			maxPerMinute: 10,
+		});
+
+		const bad = await call(owner, path, {
+			method: "PATCH",
+			body: {
+				sendLimits: {
+					minDelaySeconds: 9,
+					maxDelaySeconds: 2,
+					maxPerMinute: 10,
+				},
+			},
+		});
+		expect(bad.status).toBe(400);
 	});
 
 	test("password reset works and logs the salon owner out everywhere", async () => {

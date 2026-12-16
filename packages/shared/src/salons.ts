@@ -16,6 +16,18 @@ export const limitsSchema = z.object({
 	monthlyConversations: limitSchema,
 });
 
+/** WhatsApp sending limits the platform owner sets per salon (spec 002, FR-8). */
+export const sendLimitsSchema = z
+	.object({
+		minDelaySeconds: z.number().int().min(0).max(60),
+		maxDelaySeconds: z.number().int().min(0).max(60),
+		maxPerMinute: z.number().int().min(1).max(60),
+	})
+	.refine((l) => l.minDelaySeconds <= l.maxDelaySeconds, {
+		message: "minimum delay must not exceed maximum delay",
+		path: ["minDelaySeconds"],
+	});
+
 export const createSalonSchema = z.object({
 	name: z.string().trim().min(1).max(100),
 	username: usernameSchema,
@@ -32,6 +44,7 @@ export const updateSalonSchema = z
 		subscriptionEndsOn: dateOnlySchema,
 		features: featuresSchema.partial(),
 		limits: limitsSchema.partial(),
+		sendLimits: sendLimitsSchema,
 		suspended: z.boolean(),
 	})
 	.partial();
@@ -49,6 +62,7 @@ export type SalonDto = {
 	subscriptionEndsOn: string;
 	features: z.infer<typeof featuresSchema>;
 	limits: z.infer<typeof limitsSchema>;
+	sendLimits: z.infer<typeof sendLimitsSchema>;
 	createdAt: string;
 };
 
