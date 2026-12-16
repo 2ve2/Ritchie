@@ -19,7 +19,7 @@ The owner decides anything a spec leaves open: product behavior, UI look, new de
 ## Rules that are easy to miss
 
 - **Neon compute budget (NFR-6).** The owner is on Neon's Free plan. Code never queries the database on a timer, never pings it to keep it warm, and lets idle connections close. `/api/health` stays database-free. Pages refresh on load, focus, or click, not on an interval.
-- **Dependencies.** Pin exact versions, and pick releases at least two weeks old. Hono stays on 4.x until 5.x settles.
+- **Dependencies.** Pin exact versions, and pick releases at least two weeks old. Hono stays on 4.x until 5.x settles. Exception: `baileys` tracks recent releases (spec 002).
 - **Web.** The app is RTL (`<html dir="rtl">`). Use logical utilities (`ms-*`, `pe-*`, `start-*`); physical ones (`ml-*`, `pr-*`, `left-*`) break in RTL. Call the API through `hc<AppType>` in `apps/web/src/lib/api.ts` so route types stay checked.
 - **API errors** use `apiError(code, message)` from `@ritchie/shared`. Messages never carry internals.
 - **Env.** Every variable is validated in `apps/api/src/env.ts` and listed in `.env.example`. Empty values count as unset.
