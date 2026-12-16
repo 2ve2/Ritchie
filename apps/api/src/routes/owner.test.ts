@@ -129,6 +129,30 @@ describe.skipIf(!db)("owner and salon API", () => {
 		expect(expired.status).toBe("expired");
 	});
 
+	test("suspending stops the salon's WhatsApp; reactivating resumes it (AC-6)", async () => {
+		const calls: string[] = [];
+		app = createApp({
+			db,
+			whatsapp: {
+				stop: (id) => calls.push(`stop ${id}`),
+				resume: (id) => calls.push(`resume ${id}`),
+			},
+		});
+		owner = await login("owner", "owner-password");
+		const { salon } = await seedSalon(db);
+		const patch = (body: unknown) =>
+			call(owner, `/api/owner/salons/${salon.id}`, { method: "PATCH", body });
+
+		await patch({ suspended: true });
+		await patch({ suspended: false });
+		await patch({ subscriptionEndsOn: "2000-01-01" });
+		expect(calls).toEqual([
+			`stop ${salon.id}`,
+			`resume ${salon.id}`,
+			`stop ${salon.id}`,
+		]);
+	});
+
 	test("password reset works and logs the salon owner out everywhere", async () => {
 		const { salon, username, password } = await seedSalon(db);
 		const salonOwner = await login(username, password);
