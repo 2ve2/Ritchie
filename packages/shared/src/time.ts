@@ -21,3 +21,9 @@ export function endOfDayInPlatformZone(date: string): Date {
 export function toPlatformDate(instant: Date): string {
 	return new Date(instant.getTime() + OFFSET_MS).toISOString().slice(0, 10);
 }
+
+/** The first instant of the Riyadh calendar month that `instant` falls in. */
+export function startOfMonthInPlatformZone(instant: Date): Date {
+	const month = toPlatformDate(instant).slice(0, 7);
+	return new Date(`${month}-01T00:00:00${OFFSET}`);
+}
