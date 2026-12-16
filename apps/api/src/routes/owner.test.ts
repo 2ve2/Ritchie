@@ -8,6 +8,7 @@ import {
 } from "@ritchie/shared";
 import { createApp } from "../app.ts";
 import { postJson, seedOwner, seedSalon, sessionCookie } from "../testing.ts";
+import { noWhatsApp } from "../whatsapp/port.ts";
 
 const db = await openTestDb();
 
@@ -134,9 +135,9 @@ describe.skipIf(!db)("owner and salon API", () => {
 		app = createApp({
 			db,
 			whatsapp: {
+				...noWhatsApp,
 				stop: (id) => calls.push(`stop ${id}`),
 				resume: (id) => calls.push(`resume ${id}`),
-				setLimits: () => {},
 			},
 		});
 		owner = await login("owner", "owner-password");
@@ -159,8 +160,7 @@ describe.skipIf(!db)("owner and salon API", () => {
 		app = createApp({
 			db,
 			whatsapp: {
-				stop: () => {},
-				resume: () => {},
+				...noWhatsApp,
 				setLimits: (id, l) => limits.push({ id, ...l }),
 			},
 		});
