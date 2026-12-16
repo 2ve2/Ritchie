@@ -1,0 +1,333 @@
+import { existsSync } from "node:fs";
+import { type Db, salons } from "@ritchie/db";
+import makeWASocket, {
+	type BaileysEventMap,
+	Browsers,
+	DisconnectReason,
+	jidNormalizedUser,
+	makeCacheableSignalKeyStore,
+	type UserFacingSocketConfig,
+	type WAMessage,
+} from "baileys";
+import { and, eq, gt } from "drizzle-orm";
+import { toInbound } from "./inbound.ts";
+import { baileysLogger } from "./logger.ts";
+import { SalonStore } from "./salon-store.ts";
+import { salonIsActive, saveInbound } from "./save-inbound.ts";
+
+export type WhatsAppStatus =
+	"not_linked" | "linking" | "connected" | "disconnected";
+
+export type WhatsAppState = { status: WhatsAppStatus; phone: string | null };
+
+export type WhatsAppEvent =
+	({ type: "status" } & WhatsAppState) | { type: "qr"; qr: string };
+
+/** The parts of a Baileys socket the manager uses, so tests can fake it. */
+export type SocketLike = {
+	ev: {
+		on<E extends keyof BaileysEventMap>(
+			event: E,
+			listener: (data: BaileysEventMap[E]) => void,
+		): void;
+	};
+	user?: { id: string } | undefined;
+	end(error: Error | undefined): unknown;
+	logout(): Promise<void>;
+};
+
+export type CreateSocket = (config: UserFacingSocketConfig) => SocketLike;
+
+export type WhatsAppManagerDeps = {
+	db: Db;
+	dataDir: string;
+	now?: () => Date;
+	createSocket?: CreateSocket;
+	/** Delay before reconnect attempt `n` (0-based). */
+	backoffMs?: (attempt: number) => number;
+};
+
+type Connection = {
+	store: SalonStore;
+	socket: SocketLike;
+	qr: string | null;
+	attempt: number;
+	stopping: boolean;
+	retry?: ReturnType<typeof setTimeout>;
+};
+
+const defaultBackoff = (attempt: number) =>
+	Math.min(60_000, 1000 * 2 ** attempt);
+
+/**
+ * Owns one WhatsApp connection per salon (spec 002): linking by QR, staying
+ * connected across drops, storing inbound private messages, and reporting
+ * status to the dashboards. One salon's failure never touches another's.
+ */
+export class WhatsAppManager {
+	readonly #db: Db;
+	readonly #dataDir: string;
+	readonly #now: () => Date;
+	readonly #createSocket: CreateSocket;
+	readonly #backoff: (attempt: number) => number;
+	readonly #connections = new Map<string, Connection>();
+	readonly #states = new Map<string, WhatsAppState>();
+	readonly #listeners = new Map<string, Set<(event: WhatsAppEvent) => void>>();
+
+	constructor({
+		db,
+		dataDir,
+		now = () => new Date(),
+		createSocket = (config) => makeWASocket(config),
+		backoffMs = defaultBackoff,
+	}: WhatsAppManagerDeps) {
+		this.#db = db;
+		this.#dataDir = dataDir;
+		this.#now = now;
+		this.#createSocket = createSocket;
+		this.#backoff = backoffMs;
+	}
+
+	/** Current status. A salon with a session file but no live socket is "disconnected". */
+	state(salonId: string): WhatsAppState {
+		const known = this.#states.get(salonId);
+		if (known) return known;
+		return {
+			status: this.#hasSession(salonId) ? "disconnected" : "not_linked",
+			phone: null,
+		};
+	}
+
+	/** Listens for status and QR events; the current state is sent right away. */
+	subscribe(salonId: string, listener: (event: WhatsAppEvent) => void) {
+		const set = this.#listeners.get(salonId) ?? new Set();
+		set.add(listener);
+		this.#listeners.set(salonId, set);
+		listener({ type: "status", ...this.state(salonId) });
+		const qr = this.#connections.get(salonId)?.qr;
+		if (qr) listener({ type: "qr", qr });
+		return () => {
+			set.delete(listener);
+			if (set.size === 0) this.#listeners.delete(salonId);
+		};
+	}
+
+	/** Reconnects every active salon that has a saved session. Run once at startup. */
+	async startAll(): Promise<void> {
+		const active = await this.#db
+			.select({ id: salons.id })
+			.from(salons)
+			.where(
+				and(
+					eq(salons.suspended, false),
+					gt(salons.subscriptionEndsAt, this.#now()),
+				),
+			);
+		for (const { id } of active) {
+			if (this.#hasSession(id)) this.#connect(id);
+		}
+	}
+
+	/** Starts linking a new number (FR-1). Replaces any previous session (FR-2). */
+	link(salonId: string): void {
+		const existing = this.#connections.get(salonId);
+		if (existing && this.state(salonId).status === "linking") return;
+		if (existing) this.#close(salonId);
+		SalonStore.remove(this.#dataDir, salonId);
+		this.#setState(salonId, { status: "linking", phone: null });
+		this.#connect(salonId);
+	}
+
+	/** Connects a salon that has a saved session and no live socket, e.g. after reactivation. */
+	resume(salonId: string): void {
+		if (this.#connections.has(salonId) || !this.#hasSession(salonId)) return;
+		this.#connect(salonId);
+	}
+
+	/** Closes the connection but keeps the session, e.g. when a salon is suspended (FR-9). */
+	stop(salonId: string): void {
+		if (!this.#connections.has(salonId)) return;
+		this.#close(salonId);
+		this.#setState(salonId, { status: "disconnected", phone: null });
+	}
+
+	/** Logs the device out and deletes the session (FR-6). */
+	async unlink(salonId: string): Promise<void> {
+		const connection = this.#connections.get(salonId);
+		if (connection && this.state(salonId).status === "connected") {
+			connection.stopping = true;
+			await connection.socket.logout().catch(() => {});
+		}
+		this.#close(salonId);
+		SalonStore.remove(this.#dataDir, salonId);
+		this.#setState(salonId, { status: "not_linked", phone: null });
+	}
+
+	/** Closes every connection, keeping sessions. Run on server shutdown. */
+	shutdown(): void {
+		for (const salonId of [...this.#connections.keys()]) this.#close(salonId);
+	}
+
+	#hasSession(salonId: string): boolean {
+		return existsSync(SalonStore.path(this.#dataDir, salonId));
+	}
+
+	#connect(salonId: string): void {
+		const store = SalonStore.open(this.#dataDir, salonId);
+		const { state, saveCreds } = store.authState();
+		const logger = baileysLogger({ salonId });
+		const socket = this.#createSocket({
+			auth: {
+				creds: state.creds,
+				keys: makeCacheableSignalKeyStore(state.keys, logger),
+			},
+			logger,
+			browser: Browsers.ubuntu("Chrome"),
+			// Keep the salon owner's phone receiving notifications.
+			markOnlineOnConnect: false,
+			// No full history; Baileys' default still syncs the small initial
+			// history it needs for LID mappings. History arrives on a different
+			// event than messages.upsert "notify", so none of it is stored.
+			syncFullHistory: false,
+			getMessage: async () => undefined,
+		});
+		const previous = this.#connections.get(salonId);
+		this.#connections.set(salonId, {
+			store,
+			socket,
+			qr: null,
+			attempt: previous?.attempt ?? 0,
+			stopping: false,
+		});
+
+		socket.ev.on("creds.update", () => saveCreds());
+		socket.ev.on("connection.update", (update) =>
+			this.#onConnectionUpdate(salonId, socket, update),
+		);
+		socket.ev.on("messages.upsert", ({ messages, type }) => {
+			if (type === "notify") void this.#onMessages(salonId, messages);
+		});
+	}
+
+	#onConnectionUpdate(
+		salonId: string,
+		socket: SocketLike,
+		update: BaileysEventMap["connection.update"],
+	): void {
+		const connection = this.#connections.get(salonId);
+		// Events from a socket we already replaced or closed.
+		if (!connection || connection.socket !== socket || connection.stopping)
+			return;
+
+		if (update.qr) {
+			connection.qr = update.qr;
+			this.#setState(salonId, { status: "linking", phone: null });
+			this.#emit(salonId, { type: "qr", qr: update.qr });
+		}
+
+		if (update.connection === "open") {
+			connection.attempt = 0;
+			connection.qr = null;
+			const phone = socket.user?.id
+				? (jidNormalizedUser(socket.user.id).split("@")[0] ?? null)
+				: null;
+			this.#setState(salonId, { status: "connected", phone });
+			return;
+		}
+
+		if (update.connection !== "close") return;
+		const code = statusCode(update.lastDisconnect?.error);
+		const registered = connection.store.hasCreds();
+
+		if (code === DisconnectReason.loggedOut) {
+			// Logged out from the phone or by WhatsApp: the session is dead (FR-4).
+			this.#close(salonId);
+			SalonStore.remove(this.#dataDir, salonId);
+			this.#setState(salonId, { status: "disconnected", phone: null });
+			return;
+		}
+		if (code === DisconnectReason.connectionReplaced) {
+			this.#close(salonId);
+			this.#setState(salonId, { status: "disconnected", phone: null });
+			return;
+		}
+		if (!registered && code === DisconnectReason.timedOut) {
+			// Nobody scanned the QR in time.
+			this.#close(salonId);
+			SalonStore.remove(this.#dataDir, salonId);
+			this.#setState(salonId, { status: "not_linked", phone: null });
+			return;
+		}
+
+		// Temporary drop, or the restart WhatsApp asks for right after pairing.
+		const delay =
+			code === DisconnectReason.restartRequired
+				? 0
+				: this.#backoff(connection.attempt);
+		connection.attempt += 1;
+		connection.store.close();
+		if (registered)
+			this.#setState(salonId, {
+				...this.state(salonId),
+				status: "disconnected",
+			});
+		connection.retry = setTimeout(() => {
+			const current = this.#connections.get(salonId);
+			if (current !== connection || current.stopping) return;
+			this.#connect(salonId);
+		}, delay);
+	}
+
+	async #onMessages(salonId: string, messages: WAMessage[]): Promise<void> {
+		const now = this.#now();
+		const inbound = messages
+			.map((m) => toInbound(m, now))
+			.filter((m) => m !== null);
+		if (inbound.length === 0) return;
+
+		try {
+			// Expiry is checked here, when there is real traffic, not on a timer (FR-9).
+			if (!(await salonIsActive(this.#db, salonId, now))) {
+				this.stop(salonId);
+				return;
+			}
+			for (const message of inbound) {
+				await saveInbound(this.#db, salonId, message);
+			}
+		} catch (error) {
+			console.error(
+				"[whatsapp] could not store inbound messages",
+				{ salonId },
+				error instanceof Error ? error.message : error,
+			);
+		}
+	}
+
+	#close(salonId: string): void {
+		const connection = this.#connections.get(salonId);
+		if (!connection) return;
+		connection.stopping = true;
+		clearTimeout(connection.retry);
+		this.#connections.delete(salonId);
+		try {
+			connection.socket.end(undefined);
+		} catch {}
+		try {
+			connection.store.close();
+		} catch {}
+	}
+
+	#setState(salonId: string, state: WhatsAppState): void {
+		this.#states.set(salonId, state);
+		this.#emit(salonId, { type: "status", ...state });
+	}
+
+	#emit(salonId: string, event: WhatsAppEvent): void {
+		for (const listener of this.#listeners.get(salonId) ?? []) listener(event);
+	}
+}
+
+function statusCode(error: unknown): number | undefined {
+	return (error as { output?: { statusCode?: number } } | undefined)?.output
+		?.statusCode;
+}

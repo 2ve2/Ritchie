@@ -1,0 +1,285 @@
+import {
+	afterAll,
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	test,
+} from "bun:test";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { closeDb, messages, salons } from "@ritchie/db";
+import { openTestDb, resetTestDb } from "@ritchie/db/testing";
+import {
+	type BaileysEventMap,
+	DisconnectReason,
+	type UserFacingSocketConfig,
+} from "baileys";
+import { eq } from "drizzle-orm";
+import { seedSalon } from "../testing.ts";
+import {
+	type SocketLike,
+	type WhatsAppEvent,
+	WhatsAppManager,
+} from "./manager.ts";
+import { SalonStore } from "./salon-store.ts";
+
+class FakeSocket implements SocketLike {
+	readonly listeners = new Map<string, ((data: unknown) => void)[]>();
+	user: { id: string } | undefined;
+	ended = false;
+	loggedOut = false;
+
+	constructor(readonly config: UserFacingSocketConfig) {}
+
+	ev = {
+		on: <E extends keyof BaileysEventMap>(
+			event: E,
+			listener: (data: BaileysEventMap[E]) => void,
+		) => {
+			const list = this.listeners.get(event) ?? [];
+			list.push(listener as (data: unknown) => void);
+			this.listeners.set(event, list);
+		},
+	};
+
+	emit<E extends keyof BaileysEventMap>(event: E, data: BaileysEventMap[E]) {
+		for (const listener of this.listeners.get(event) ?? []) listener(data);
+	}
+
+	/** Simulates WhatsApp confirming the pairing. */
+	pair(phone = "966500000099") {
+		this.config.auth.creds.registered = true;
+		this.emit("creds.update", {});
+		this.user = { id: `${phone}:3@s.whatsapp.net` };
+		this.emit("connection.update", { connection: "open" });
+	}
+
+	close(code: number) {
+		this.emit("connection.update", {
+			connection: "close",
+			lastDisconnect: { error: boom(code), date: new Date() },
+		});
+	}
+
+	end() {
+		this.ended = true;
+	}
+
+	async logout() {
+		this.loggedOut = true;
+	}
+}
+
+function boom(statusCode: number) {
+	return Object.assign(new Error(`closed ${statusCode}`), {
+		output: { statusCode },
+	});
+}
+
+const db = await openTestDb();
+const tick = (ms = 5) => Bun.sleep(ms);
+
+describe.skipIf(!db)("WhatsAppManager", () => {
+	if (!db) return;
+	let dir: string;
+	let sockets: FakeSocket[];
+	let manager: WhatsAppManager;
+	let events: WhatsAppEvent[];
+
+	const latest = () => {
+		const socket = sockets.at(-1);
+		if (!socket) throw new Error("no socket created");
+		return socket;
+	};
+
+	beforeEach(async () => {
+		await resetTestDb(db);
+		dir = mkdtempSync(join(tmpdir(), "ritchie-wa-"));
+		sockets = [];
+		events = [];
+		manager = new WhatsAppManager({
+			db,
+			dataDir: dir,
+			createSocket: (config) => {
+				const socket = new FakeSocket(config);
+				sockets.push(socket);
+				return socket;
+			},
+			backoffMs: () => 1,
+		});
+	});
+	afterEach(() => {
+		manager.shutdown();
+		rmSync(dir, { recursive: true, force: true });
+	});
+	afterAll(() => closeDb(db));
+
+	const linkedSalon = async () => {
+		const { salon } = await seedSalon(db);
+		manager.subscribe(salon.id, (e) => events.push(e));
+		manager.link(salon.id);
+		latest().emit("connection.update", { qr: "QR-1" });
+		latest().pair();
+		return salon;
+	};
+
+	test("linking shows QR codes, then connected with the phone number", async () => {
+		const { salon } = await seedSalon(db);
+		manager.subscribe(salon.id, (e) => events.push(e));
+		expect(manager.state(salon.id).status).toBe("not_linked");
+
+		manager.link(salon.id);
+		latest().emit("connection.update", { qr: "QR-1" });
+		latest().emit("connection.update", { qr: "QR-2" });
+		expect(events.filter((e) => e.type === "qr")).toEqual([
+			{ type: "qr", qr: "QR-1" },
+			{ type: "qr", qr: "QR-2" },
+		]);
+
+		latest().pair("966500000099");
+		expect(manager.state(salon.id)).toEqual({
+			status: "connected",
+			phone: "966500000099",
+		});
+	});
+
+	test("an unscanned QR that times out returns to not linked", async () => {
+		const { salon } = await seedSalon(db);
+		manager.link(salon.id);
+		latest().emit("connection.update", { qr: "QR-1" });
+		latest().close(DisconnectReason.timedOut);
+		expect(manager.state(salon.id).status).toBe("not_linked");
+		expect(existsSync(SalonStore.path(dir, salon.id))).toBe(false);
+	});
+
+	test("restart required after pairing reconnects at once with the saved session", async () => {
+		const salon = await linkedSalon();
+		latest().close(DisconnectReason.restartRequired);
+		await tick();
+		expect(sockets).toHaveLength(2);
+		expect(latest().config.auth.creds.registered).toBe(true);
+		latest().pair();
+		expect(manager.state(salon.id).status).toBe("connected");
+	});
+
+	test("a dropped connection reconnects with backoff (FR-4)", async () => {
+		const salon = await linkedSalon();
+		latest().close(DisconnectReason.connectionLost);
+		expect(manager.state(salon.id).status).toBe("disconnected");
+		await tick();
+		expect(sockets).toHaveLength(2);
+		latest().pair();
+		expect(manager.state(salon.id).status).toBe("connected");
+	});
+
+	test("logged out from the phone: disconnected and session deleted (AC-4)", async () => {
+		const salon = await linkedSalon();
+		latest().close(DisconnectReason.loggedOut);
+		await tick();
+		expect(manager.state(salon.id).status).toBe("disconnected");
+		expect(existsSync(SalonStore.path(dir, salon.id))).toBe(false);
+		expect(sockets).toHaveLength(1);
+		expect(events.at(-1)).toEqual({
+			type: "status",
+			status: "disconnected",
+			phone: null,
+		});
+	});
+
+	test("startAll reconnects linked active salons only (AC-2)", async () => {
+		const salon = await linkedSalon();
+		const suspended = await seedSalon(db, { username: "s2", suspended: true });
+		SalonStore.open(dir, suspended.salon.id).close();
+		manager.shutdown();
+
+		const restarted = new WhatsAppManager({
+			db,
+			dataDir: dir,
+			createSocket: (config) => {
+				const socket = new FakeSocket(config);
+				sockets.push(socket);
+				return socket;
+			},
+		});
+		const before = sockets.length;
+		await restarted.startAll();
+		expect(sockets.length - before).toBe(1);
+		expect(latest().config.auth.creds.registered).toBe(true);
+		expect(restarted.state(salon.id).status).toBe("disconnected");
+		latest().pair();
+		expect(restarted.state(salon.id).status).toBe("connected");
+		restarted.shutdown();
+	});
+
+	test("private messages are stored once; groups are not (AC-3)", async () => {
+		const salon = await linkedSalon();
+		const customer = "966500000001@s.whatsapp.net";
+		const upsert = (id: string, remoteJid: string) =>
+			latest().emit("messages.upsert", {
+				type: "notify",
+				messages: [
+					{
+						key: { id, remoteJid, fromMe: false },
+						message: { conversation: "مرحبا" },
+						messageTimestamp: 1_798_761_600,
+					},
+				],
+			});
+		upsert("A", customer);
+		upsert("A", customer);
+		upsert("G", "1203630@g.us");
+		await tick(200);
+
+		const stored = await db
+			.select()
+			.from(messages)
+			.where(eq(messages.salonId, salon.id));
+		expect(stored.map((m) => m.waMessageId)).toEqual(["A"]);
+	});
+
+	test("messages for a suspended salon close its connection and are not stored (FR-9)", async () => {
+		const salon = await linkedSalon();
+		await db
+			.update(salons)
+			.set({ suspended: true })
+			.where(eq(salons.id, salon.id));
+		latest().emit("messages.upsert", {
+			type: "notify",
+			messages: [
+				{
+					key: {
+						id: "A",
+						remoteJid: "966500000001@s.whatsapp.net",
+						fromMe: false,
+					},
+					message: { conversation: "مرحبا" },
+				},
+			],
+		});
+		await tick(200);
+		expect(await db.select().from(messages)).toEqual([]);
+		expect(latest().ended).toBe(true);
+		expect(manager.state(salon.id).status).toBe("disconnected");
+		expect(existsSync(SalonStore.path(dir, salon.id))).toBe(true);
+	});
+
+	test("unlink logs out and deletes the session (FR-6)", async () => {
+		const salon = await linkedSalon();
+		const socket = latest();
+		await manager.unlink(salon.id);
+		expect(socket.loggedOut).toBe(true);
+		expect(manager.state(salon.id).status).toBe("not_linked");
+		expect(existsSync(SalonStore.path(dir, salon.id))).toBe(false);
+	});
+
+	test("stop then resume keeps the session (AC-6)", async () => {
+		const salon = await linkedSalon();
+		manager.stop(salon.id);
+		expect(manager.state(salon.id).status).toBe("disconnected");
+		manager.resume(salon.id);
+		expect(sockets).toHaveLength(2);
+		expect(latest().config.auth.creds.registered).toBe(true);
+	});
+});
