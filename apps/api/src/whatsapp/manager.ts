@@ -13,7 +13,8 @@ import { and, eq, gt } from "drizzle-orm";
 import { toInbound } from "./inbound.ts";
 import { baileysLogger } from "./logger.ts";
 import { SalonStore } from "./salon-store.ts";
-import { salonIsActive, saveInbound } from "./save-inbound.ts";
+import { salonIsActive, saveInbound, saveMessage } from "./save-inbound.ts";
+import { type SendLimits, SendQueue } from "./send-queue.ts";
 
 export type WhatsAppStatus =
 	"not_linked" | "linking" | "connected" | "disconnected";
@@ -34,6 +35,11 @@ export type SocketLike = {
 	user?: { id: string } | undefined;
 	end(error: Error | undefined): unknown;
 	logout(): Promise<void>;
+	sendPresenceUpdate(type: "composing" | "paused", jid?: string): Promise<void>;
+	sendMessage(
+		jid: string,
+		content: { text: string },
+	): Promise<{ key: { id?: string | null } } | undefined>;
 };
 
 export type CreateSocket = (config: UserFacingSocketConfig) => SocketLike;
@@ -45,7 +51,16 @@ export type WhatsAppManagerDeps = {
 	createSocket?: CreateSocket;
 	/** Delay before reconnect attempt `n` (0-based). */
 	backoffMs?: (attempt: number) => number;
+	/** Pauses between sends; tests pass a virtual clock. */
+	sleep?: (ms: number) => Promise<void>;
+	random?: () => number;
 };
+
+export class NotConnectedError extends Error {
+	constructor(salonId: string) {
+		super(`WhatsApp is not connected for salon ${salonId}`);
+	}
+}
 
 type Connection = {
 	store: SalonStore;
@@ -70,6 +85,10 @@ export class WhatsAppManager {
 	readonly #now: () => Date;
 	readonly #createSocket: CreateSocket;
 	readonly #backoff: (attempt: number) => number;
+	readonly #sleep: (ms: number) => Promise<void>;
+	readonly #random: () => number;
+	readonly #queues = new Map<string, SendQueue>();
+	readonly #limits = new Map<string, SendLimits>();
 	readonly #connections = new Map<string, Connection>();
 	readonly #states = new Map<string, WhatsAppState>();
 	readonly #listeners = new Map<string, Set<(event: WhatsAppEvent) => void>>();
@@ -80,12 +99,16 @@ export class WhatsAppManager {
 		now = () => new Date(),
 		createSocket = (config) => makeWASocket(config),
 		backoffMs = defaultBackoff,
+		sleep = (ms) => Bun.sleep(ms),
+		random = Math.random,
 	}: WhatsAppManagerDeps) {
 		this.#db = db;
 		this.#dataDir = dataDir;
 		this.#now = now;
 		this.#createSocket = createSocket;
 		this.#backoff = backoffMs;
+		this.#sleep = sleep;
+		this.#random = random;
 	}
 
 	/** Current status. A salon with a session file but no live socket is "disconnected". */
@@ -163,9 +186,85 @@ export class WhatsAppManager {
 		this.#setState(salonId, { status: "not_linked", phone: null });
 	}
 
+	/**
+	 * Sends a text to a customer within the salon's limits (FR-8): queued,
+	 * "typing…" during a random delay, at most N per minute. The sent message
+	 * is stored in the conversation. Resolves with WhatsApp's message id.
+	 */
+	send(salonId: string, jid: string, text: string): Promise<string> {
+		let queue = this.#queues.get(salonId);
+		if (!queue) {
+			queue = this.#createQueue(salonId);
+			this.#queues.set(salonId, queue);
+		}
+		return queue.send(jid, text);
+	}
+
+	/** Called when the owner changes a salon's limits, so the next send uses them. */
+	setLimits(salonId: string, limits: SendLimits): void {
+		this.#limits.set(salonId, limits);
+	}
+
 	/** Closes every connection, keeping sessions. Run on server shutdown. */
 	shutdown(): void {
 		for (const salonId of [...this.#connections.keys()]) this.#close(salonId);
+	}
+
+	#createQueue(salonId: string): SendQueue {
+		const live = () => {
+			const connection = this.#connections.get(salonId);
+			if (!connection || this.state(salonId).status !== "connected") {
+				throw new NotConnectedError(salonId);
+			}
+			return connection;
+		};
+		return new SendQueue({
+			now: this.#now,
+			sleep: this.#sleep,
+			random: this.#random,
+			limits: () => this.#loadLimits(salonId),
+			recentSends: (since) =>
+				this.#connections.get(salonId)?.store.sendsSince(since) ?? [],
+			recordSend: (at) => this.#connections.get(salonId)?.store.recordSend(at),
+			typing: async (jid, on) => {
+				await live().socket.sendPresenceUpdate(
+					on ? "composing" : "paused",
+					jid,
+				);
+			},
+			sendText: async (jid, text) => {
+				const sent = await live().socket.sendMessage(jid, { text });
+				const id = sent?.key.id;
+				if (!id) throw new Error("WhatsApp returned no message id");
+				await saveMessage(this.#db, salonId, {
+					waMessageId: id,
+					customerJid: jid,
+					customerName: null,
+					kind: "text",
+					body: text,
+					sentAt: this.#now(),
+					direction: "out",
+				});
+				return id;
+			},
+		});
+	}
+
+	async #loadLimits(salonId: string): Promise<SendLimits> {
+		const cached = this.#limits.get(salonId);
+		if (cached) return cached;
+		const [row] = await this.#db
+			.select({
+				minDelayMs: salons.waMinDelayMs,
+				maxDelayMs: salons.waMaxDelayMs,
+				maxPerMinute: salons.waMaxPerMinute,
+			})
+			.from(salons)
+			.where(eq(salons.id, salonId))
+			.limit(1);
+		if (!row) throw new Error(`salon ${salonId} not found`);
+		this.#limits.set(salonId, row);
+		return row;
 	}
 
 	#hasSession(salonId: string): boolean {

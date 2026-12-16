@@ -19,6 +19,7 @@ import {
 import { eq } from "drizzle-orm";
 import { seedSalon } from "../testing.ts";
 import {
+	NotConnectedError,
 	type SocketLike,
 	type WhatsAppEvent,
 	WhatsAppManager,
@@ -70,6 +71,18 @@ class FakeSocket implements SocketLike {
 	async logout() {
 		this.loggedOut = true;
 	}
+
+	readonly presence: string[] = [];
+	readonly sent: { jid: string; text: string }[] = [];
+
+	async sendPresenceUpdate(type: "composing" | "paused", jid?: string) {
+		this.presence.push(`${type} ${jid}`);
+	}
+
+	async sendMessage(jid: string, content: { text: string }) {
+		this.sent.push({ jid, ...content });
+		return { key: { id: `OUT${this.sent.length}` } };
+	}
 }
 
 function boom(statusCode: number) {
@@ -87,6 +100,7 @@ describe.skipIf(!db)("WhatsAppManager", () => {
 	let sockets: FakeSocket[];
 	let manager: WhatsAppManager;
 	let events: WhatsAppEvent[];
+	let slept: number[];
 
 	const latest = () => {
 		const socket = sockets.at(-1);
@@ -99,6 +113,7 @@ describe.skipIf(!db)("WhatsAppManager", () => {
 		dir = mkdtempSync(join(tmpdir(), "ritchie-wa-"));
 		sockets = [];
 		events = [];
+		slept = [];
 		manager = new WhatsAppManager({
 			db,
 			dataDir: dir,
@@ -108,6 +123,10 @@ describe.skipIf(!db)("WhatsAppManager", () => {
 				return socket;
 			},
 			backoffMs: () => 1,
+			sleep: async (ms) => {
+				slept.push(ms);
+			},
+			random: () => 0.5,
 		});
 	});
 	afterEach(() => {
@@ -272,6 +291,53 @@ describe.skipIf(!db)("WhatsAppManager", () => {
 		expect(socket.loggedOut).toBe(true);
 		expect(manager.state(salon.id).status).toBe("not_linked");
 		expect(existsSync(SalonStore.path(dir, salon.id))).toBe(false);
+	});
+
+	test("send shows typing, waits inside the salon's range, and stores the reply", async () => {
+		const salon = await linkedSalon();
+		await db
+			.update(salons)
+			.set({ waMinDelayMs: 2000, waMaxDelayMs: 3000 })
+			.where(eq(salons.id, salon.id));
+		const customer = "966500000001@s.whatsapp.net";
+
+		const id = await manager.send(salon.id, customer, "أهلاً بك");
+		expect(id).toBe("OUT1");
+		expect(latest().presence).toEqual([
+			`composing ${customer}`,
+			`paused ${customer}`,
+		]);
+		expect(latest().sent).toEqual([{ jid: customer, text: "أهلاً بك" }]);
+		expect(slept).toEqual([2500]);
+
+		const [stored] = await db
+			.select()
+			.from(messages)
+			.where(eq(messages.salonId, salon.id));
+		expect(stored).toMatchObject({
+			direction: "out",
+			body: "أهلاً بك",
+			waMessageId: "OUT1",
+		});
+	});
+
+	test("new limits from the owner apply to the next send", async () => {
+		const salon = await linkedSalon();
+		await manager.send(salon.id, "c@s.whatsapp.net", "1");
+		manager.setLimits(salon.id, {
+			minDelayMs: 0,
+			maxDelayMs: 0,
+			maxPerMinute: 5,
+		});
+		await manager.send(salon.id, "c@s.whatsapp.net", "2");
+		expect(slept).toEqual([2500, 0]);
+	});
+
+	test("sending without a connection fails clearly", async () => {
+		const { salon } = await seedSalon(db);
+		await expect(
+			manager.send(salon.id, "c@s.whatsapp.net", "hi"),
+		).rejects.toBeInstanceOf(NotConnectedError);
 	});
 
 	test("stop then resume keeps the session (AC-6)", async () => {

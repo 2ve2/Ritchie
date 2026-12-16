@@ -17,14 +17,25 @@ export async function salonIsActive(
 	return salon ? isSalonActive(salon, now) : false;
 }
 
-/**
- * Stores one inbound message under its conversation. Returns false when the
- * same WhatsApp message was already stored (spec 002, FR-7).
- */
-export async function saveInbound(
+export type StoredMessage = Inbound & { direction: "in" | "out" };
+
+/** Stores a customer's message (spec 002, FR-7). False when already stored. */
+export function saveInbound(
 	db: Db,
 	salonId: string,
 	message: Inbound,
+): Promise<boolean> {
+	return saveMessage(db, salonId, { ...message, direction: "in" });
+}
+
+/**
+ * Stores one message under its conversation. Returns false when the same
+ * WhatsApp message was already stored.
+ */
+export async function saveMessage(
+	db: Db,
+	salonId: string,
+	message: StoredMessage,
 ): Promise<boolean> {
 	return db.transaction(async (tx) => {
 		const [conversation] = await tx
@@ -51,7 +62,7 @@ export async function saveInbound(
 				conversationId: conversation.id,
 				salonId,
 				waMessageId: message.waMessageId,
-				direction: "in",
+				direction: message.direction,
 				kind: message.kind,
 				body: message.body,
 				sentAt: message.sentAt,
