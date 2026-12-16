@@ -1,5 +1,10 @@
 import { existsSync } from "node:fs";
 import { type Db, salons } from "@ritchie/db";
+import type {
+	WhatsAppEvent,
+	WhatsAppState,
+	WhatsAppStatus,
+} from "@ritchie/shared";
 import makeWASocket, {
 	type BaileysEventMap,
 	Browsers,
@@ -16,13 +21,7 @@ import { SalonStore } from "./salon-store.ts";
 import { salonIsActive, saveInbound, saveMessage } from "./save-inbound.ts";
 import { type SendLimits, SendQueue } from "./send-queue.ts";
 
-export type WhatsAppStatus =
-	"not_linked" | "linking" | "connected" | "disconnected";
-
-export type WhatsAppState = { status: WhatsAppStatus; phone: string | null };
-
-export type WhatsAppEvent =
-	({ type: "status" } & WhatsAppState) | { type: "qr"; qr: string };
+export type { WhatsAppEvent, WhatsAppState, WhatsAppStatus };
 
 /** The parts of a Baileys socket the manager uses, so tests can fake it. */
 export type SocketLike = {
