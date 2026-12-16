@@ -1,3 +1,18 @@
+/** Who wrote a message (spec 003): the customer, the assistant, or the salon from its own phone. */
+export const messageAuthors = ["customer", "assistant", "salon"] as const;
+export type MessageAuthor = (typeof messageAuthors)[number];
+
+export const messageKinds = [
+	"text",
+	"image",
+	"audio",
+	"video",
+	"document",
+	"sticker",
+	"other",
+] as const;
+export type MessageKind = (typeof messageKinds)[number];
+
 /** Why the assistant handed a conversation to the salon (spec 004, FR-1). */
 export const handoffReasons = [
 	"unknown_answer",
@@ -29,3 +44,37 @@ export function conversationState(
 	if (!paused) return "assistant";
 	return conversation.needsReplySince ? "needs_reply" : "salon";
 }
+
+/** Pushed to the salon's open dashboard (spec 004, FR-8, FR-9). */
+export type SalonEvent =
+	| { type: "conversation"; conversationId: string }
+	| {
+			type: "handoff";
+			conversationId: string;
+			/** The customer's name, or number when there is no name. */
+			customer: string;
+			reason: HandoffReason;
+	  };
+
+export type MessageDto = {
+	id: string;
+	author: MessageAuthor;
+	kind: MessageKind;
+	body: string | null;
+	sentAt: string;
+};
+
+export type ConversationDto = {
+	id: string;
+	customerJid: string;
+	customerName: string | null;
+	/** Digits of the phone number, or null when WhatsApp gave only a private id. */
+	phone: string | null;
+	state: ConversationState;
+	handoffReason: HandoffReason | null;
+	lastMessageAt: string;
+};
+
+export type ConversationSummaryDto = ConversationDto & {
+	lastMessage: Omit<MessageDto, "id"> | null;
+};

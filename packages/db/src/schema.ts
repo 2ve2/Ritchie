@@ -2,6 +2,8 @@ import {
 	type AssistantSettings,
 	defaultAssistantSettings,
 	handoffReasons,
+	messageAuthors,
+	messageKinds,
 	userRoles,
 } from "@ritchie/shared";
 import { relations, sql } from "drizzle-orm";
@@ -97,17 +99,7 @@ export const sessions = pgTable("sessions", {
 });
 
 export const messageDirections = ["in", "out"] as const;
-/** Who wrote a message (spec 003): the customer, the assistant, or the salon from its own phone. */
-export const messageAuthors = ["customer", "assistant", "salon"] as const;
-export const messageKinds = [
-	"text",
-	"image",
-	"audio",
-	"video",
-	"document",
-	"sticker",
-	"other",
-] as const;
+export { messageAuthors, messageKinds };
 
 /** One customer's thread with one salon (spec 002, FR-7). */
 export const conversations = pgTable(
