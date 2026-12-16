@@ -23,6 +23,8 @@ export type AppDeps = {
 	secureCookies?: boolean;
 	/** The WhatsApp manager; absent in tests that do not need it. */
 	whatsapp?: WhatsAppPort;
+	/** Whether a Gemini key is configured, so the assistant can reply. */
+	assistantAvailable?: boolean;
 	/** Log one line per request. Off in tests. */
 	logRequests?: boolean;
 	/** Built web app to serve outside /api. Set in production only. */
@@ -38,6 +40,7 @@ export function createApp({
 	limiter = new LoginLimiter(),
 	secureCookies = false,
 	whatsapp = noWhatsApp,
+	assistantAvailable = false,
 	logRequests = false,
 	webDistDir,
 }: AppDeps) {
@@ -60,7 +63,10 @@ export function createApp({
 		.route("/api", healthRoutes({ checkDatabase, readyTimeoutMs }))
 		.route("/api/auth", authRoutes({ db, now, limiter, secureCookies }))
 		.route("/api/owner", ownerRoutes({ db, now, whatsapp }))
-		.route("/api/salon", salonRoutes({ db, now, whatsapp }));
+		.route(
+			"/api/salon",
+			salonRoutes({ db, now, whatsapp, assistantAvailable }),
+		);
 }
 
 /** Route types for the web app's typed client (`hc<AppType>`). */

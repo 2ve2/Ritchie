@@ -13,6 +13,7 @@ const whatsapp = new WhatsAppManager({ db, dataDir: env.WHATSAPP_DATA_DIR });
 const app = createApp({
 	db,
 	whatsapp,
+	assistantAvailable: Boolean(env.GEMINI_API_KEY),
 	logRequests: true,
 	secureCookies: env.NODE_ENV === "production",
 	// In development Vite serves the web app on :5173 and proxies /api here.
