@@ -1,9 +1,15 @@
 import type { Db } from "@ritchie/db";
-import { apiError } from "@ritchie/shared";
+import { apiError, assistantSettingsSchema } from "@ritchie/shared";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { getSalon } from "../accounts/salons.ts";
+import {
+	getAssistantSettings,
+	monthlyUsage,
+	saveAssistantSettings,
+} from "../assistant/settings.ts";
 import { type AuthEnv, requireAuth } from "../auth/middleware.ts";
+import { jsonBody } from "../validate.ts";
 import type { WhatsAppPort } from "../whatsapp/port.ts";
 
 /** Keeps proxies from closing a quiet event stream. Not a database query. */
@@ -14,20 +20,38 @@ export function salonRoutes({
 	db,
 	now,
 	whatsapp,
+	assistantAvailable,
 }: {
 	db: Db;
 	now: () => Date;
 	whatsapp: WhatsAppPort;
+	/** Whether a Gemini key is configured (spec 003, FR-13). */
+	assistantAvailable: boolean;
 }) {
 	return new Hono<AuthEnv>()
 		.use(requireAuth(db, now, "salon"))
 		.get("/", async (c) => {
-			const salonId = c.get("auth").salon?.id;
-			const salon = salonId ? await getSalon(db, salonId, now()) : null;
+			const salonId = salonIdOf(c.get("auth"));
+			const [salon, usage] = await Promise.all([
+				getSalon(db, salonId, now()),
+				monthlyUsage(db, salonId, now()),
+			]);
 			if (!salon) {
 				return c.json(apiError("not_found", "Salon not found."), 404);
 			}
-			return c.json({ salon }, 200);
+			return c.json({ salon, usage }, 200);
+		})
+		.get("/assistant", async (c) => {
+			const assistant = await getAssistantSettings(
+				db,
+				salonIdOf(c.get("auth")),
+			);
+			return c.json({ assistant, available: assistantAvailable }, 200);
+		})
+		.put("/assistant", jsonBody(assistantSettingsSchema), async (c) => {
+			const assistant = c.req.valid("json");
+			await saveAssistantSettings(db, salonIdOf(c.get("auth")), assistant);
+			return c.json({ assistant }, 200);
 		})
 		.get("/whatsapp", (c) => {
 			return c.json(whatsapp.state(salonIdOf(c.get("auth"))), 200);
