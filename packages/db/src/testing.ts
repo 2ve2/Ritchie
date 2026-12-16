@@ -20,5 +20,7 @@ export async function openTestDb(): Promise<Db | null> {
 
 /** Empties every table. */
 export async function resetTestDb(db: Db): Promise<void> {
-	await db.execute(sql`truncate table sessions, users, salons cascade`);
+	await db.execute(
+		sql`truncate table messages, conversations, sessions, users, salons cascade`,
+	);
 }
