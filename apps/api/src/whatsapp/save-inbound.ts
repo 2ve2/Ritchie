@@ -23,28 +23,31 @@ export async function salonIsActive(
 	return salon ? isSalonActive(salon, now) : false;
 }
 
-export type StoredMessage = Inbound & {
+export type StoredMessage = Omit<Inbound, "author"> & {
 	author: (typeof messageAuthors)[number];
 };
 
-/** Stores a customer's message (spec 002, FR-7). False when already stored. */
+/**
+ * Stores a message from a private chat (spec 002, FR-7). Returns its
+ * conversation id, or null when it was already stored.
+ */
 export function saveInbound(
 	db: Db,
 	salonId: string,
 	message: Inbound,
-): Promise<boolean> {
-	return saveMessage(db, salonId, { ...message, author: "customer" });
+): Promise<string | null> {
+	return saveMessage(db, salonId, message);
 }
 
 /**
- * Stores one message under its conversation. Returns false when the same
- * WhatsApp message was already stored.
+ * Stores one message under its conversation. Returns the conversation id,
+ * or null when the same WhatsApp message was already stored.
  */
 export async function saveMessage(
 	db: Db,
 	salonId: string,
 	message: StoredMessage,
-): Promise<boolean> {
+): Promise<string | null> {
 	return db.transaction(async (tx) => {
 		const [conversation] = await tx
 			.insert(conversations)
@@ -78,6 +81,6 @@ export async function saveMessage(
 			})
 			.onConflictDoNothing()
 			.returning({ id: messages.id });
-		return inserted.length > 0;
+		return inserted.length > 0 ? conversation.id : null;
 	});
 }
