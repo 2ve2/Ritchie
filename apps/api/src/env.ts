@@ -6,6 +6,12 @@ const envSchema = z.object({
 	PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
 	/** Per-salon WhatsApp session files (spec 002). A Docker volume in production. */
 	WHATSAPP_DATA_DIR: z.string().min(1).default("./data/whatsapp"),
+	/** One key for every salon (spec 003, FR-13). Without it the assistant never replies. */
+	GEMINI_API_KEY: z.string().min(1).optional(),
+	GEMINI_MODEL: z
+		.string()
+		.regex(/^[a-z0-9.-]+$/, "a Gemini model id, e.g. gemini-4-hydrogen")
+		.default("gemini-4-hydrogen"),
 	NODE_ENV: z
 		.enum(["development", "test", "production"])
 		.default("development"),
