@@ -1,6 +1,7 @@
 import type { SalonDto } from "@ritchie/shared";
 import { type FormEvent, useState } from "react";
 import { Field, FormError } from "@/components/app-shell";
+import { DatePicker } from "@/components/pickers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -112,10 +113,9 @@ export function SalonForm({
 				htmlFor="subscriptionEndsOn"
 				hint="ينتهي آخر اليوم بتوقيت الرياض"
 			>
-				<Input
+				<DatePicker
 					id="subscriptionEndsOn"
 					name="subscriptionEndsOn"
-					type="date"
 					defaultValue={initial?.subscriptionEndsOn}
 					required
 				/>

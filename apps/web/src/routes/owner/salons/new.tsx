@@ -1,4 +1,5 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { PageHeader } from "@/components/app-shell";
 import { SalonForm } from "@/components/salon-form";
 import { api } from "@/lib/api";
 import { readError } from "@/lib/errors";
@@ -11,7 +12,10 @@ function NewSalonPage() {
 	const router = useRouter();
 	return (
 		<div className="flex flex-col gap-6">
-			<h1 className="font-semibold text-xl">صالون جديد</h1>
+			<PageHeader
+				title="صالون جديد"
+				description="أنشئ حساب الصالون، وأعطِ صاحبه اسم المستخدم وكلمة المرور."
+			/>
 			<SalonForm
 				withAccount
 				submitLabel="إنشاء الصالون"

@@ -44,6 +44,7 @@ function SalonLayout() {
 	return (
 		<AppShell
 			title={me.salon?.name ?? "ريتشي"}
+			subtitle={me.salon?.name ?? "لوحة الصالون"}
 			nav={[
 				{ to: "/salon", label: "الرئيسية", icon: House },
 				{
