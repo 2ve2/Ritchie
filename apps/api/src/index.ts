@@ -4,6 +4,7 @@ import { createApp } from "./app.ts";
 import { createGemini } from "./assistant/gemini.ts";
 import { Responder } from "./assistant/responder.ts";
 import { loadEnv } from "./env.ts";
+import { SalonEvents } from "./events.ts";
 import { WhatsAppManager } from "./whatsapp/manager.ts";
 
 const env = loadEnv();
@@ -13,15 +14,24 @@ const db = createDb({
 });
 // The responder answers customers; the manager tells it about each stored
 // message (spec 003). Created in this order because each needs the other.
+// Open dashboards hear about stored messages, replies, and handoffs (spec 004).
+const events = new SalonEvents();
 let responder: Responder | undefined;
 const whatsapp = new WhatsAppManager({
 	db,
 	dataDir: env.WHATSAPP_DATA_DIR,
-	onMessage: (event) => responder?.onMessage(event),
+	onMessage: (event) => {
+		responder?.onMessage(event);
+		events.publish(event.salonId, {
+			type: "conversation",
+			conversationId: event.conversationId,
+		});
+	},
 });
 responder = new Responder({
 	db,
 	whatsapp,
+	events,
 	generate: env.GEMINI_API_KEY
 		? createGemini({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL })
 		: null,
@@ -34,6 +44,7 @@ console.log(
 const app = createApp({
 	db,
 	whatsapp,
+	events,
 	assistantAvailable: Boolean(env.GEMINI_API_KEY),
 	logRequests: true,
 	secureCookies: env.NODE_ENV === "production",

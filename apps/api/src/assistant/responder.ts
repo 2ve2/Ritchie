@@ -5,7 +5,7 @@ import {
 	messages,
 	salons,
 } from "@ritchie/db";
-import type { HandoffReason, WhatsAppState } from "@ritchie/shared";
+import type { HandoffReason, SalonEvent, WhatsAppState } from "@ritchie/shared";
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { isSalonActive } from "../auth/session.ts";
 import type { StoredMessageEvent } from "../whatsapp/manager.ts";
@@ -34,6 +34,8 @@ export type ResponderDeps = {
 	maxAgeMs?: number;
 	/** Recent text messages sent to Gemini. */
 	historySize?: number;
+	/** Tells open dashboards about replies and handoffs (spec 004, FR-8, FR-9). */
+	events?: { publish(salonId: string, event: SalonEvent): void };
 };
 
 /**
@@ -53,6 +55,7 @@ export class Responder {
 	readonly #quietMs: number;
 	readonly #maxAgeMs: number;
 	readonly #historySize: number;
+	readonly #events: NonNullable<ResponderDeps["events"]>;
 	readonly #timers = new Map<string, ReturnType<typeof setTimeout>>();
 	readonly #running = new Map<string, Promise<void>>();
 	readonly #again = new Set<string>();
@@ -65,7 +68,9 @@ export class Responder {
 		quietMs = 4000,
 		maxAgeMs = 24 * HOUR,
 		historySize = 20,
+		events = { publish: () => {} },
 	}: ResponderDeps) {
+		this.#events = events;
 		this.#db = db;
 		this.#whatsapp = whatsapp;
 		this.#generate = generate;
@@ -79,9 +84,16 @@ export class Responder {
 	onMessage(event: StoredMessageEvent): void {
 		if (event.author === "salon") {
 			this.#cancel(event.conversationId);
-			void this.#pause(event).catch((error) =>
-				logFailure("could not pause the conversation", event.salonId, error),
-			);
+			void this.#pause(event)
+				.then(() =>
+					this.#events.publish(event.salonId, {
+						type: "conversation",
+						conversationId: event.conversationId,
+					}),
+				)
+				.catch((error) =>
+					logFailure("could not pause the conversation", event.salonId, error),
+				);
 			return;
 		}
 		this.#cancel(event.conversationId);
@@ -216,6 +228,7 @@ export class Responder {
 			.limit(1);
 		if (isPaused(latest?.pausedUntil ?? null, this.#now())) return;
 
+		const { customerJid, customerName } = row.conversation;
 		if (reply.handoff) {
 			// Marked before sending, so the salon is told even if the send fails.
 			await this.#handOff(
@@ -224,12 +237,15 @@ export class Responder {
 				reply.handoff,
 				settings.handoffHours,
 			);
+			this.#events.publish(salonId, {
+				type: "handoff",
+				conversationId,
+				customer: customerName ?? `+${customerJid.split("@")[0]}`,
+				reason: reply.handoff,
+			});
 		}
-		await this.#whatsapp.send(
-			salonId,
-			row.conversation.customerJid,
-			reply.text,
-		);
+		await this.#whatsapp.send(salonId, customerJid, reply.text);
+		this.#events.publish(salonId, { type: "conversation", conversationId });
 	}
 
 	/**
