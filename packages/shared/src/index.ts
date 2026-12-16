@@ -17,11 +17,19 @@ export {
 	userRoles,
 } from "./auth.ts";
 export {
+	type ConversationDto,
 	type ConversationState,
+	type ConversationSummaryDto,
 	conversationState,
 	conversationStates,
 	type HandoffReason,
 	handoffReasons,
+	type MessageAuthor,
+	type MessageDto,
+	type MessageKind,
+	messageAuthors,
+	messageKinds,
+	type SalonEvent,
 } from "./conversations.ts";
 export { type ApiError, apiError, apiErrorSchema } from "./errors.ts";
 export {
