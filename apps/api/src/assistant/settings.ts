@@ -82,3 +82,22 @@ export async function monthlyUsageBySalon(
 		.groupBy(messages.salonId);
 	return new Map(rows.map(({ salonId, ...usage }) => [salonId, usage]));
 }
+
+/** Whether the assistant already replied in this conversation this month. */
+export async function answeredThisMonth(
+	db: Db,
+	conversationId: string,
+	now: Date,
+): Promise<boolean> {
+	const [row] = await db
+		.select({ id: messages.id })
+		.from(messages)
+		.where(
+			and(
+				eq(messages.conversationId, conversationId),
+				assistantRepliesThisMonth(now),
+			),
+		)
+		.limit(1);
+	return row !== undefined;
+}
