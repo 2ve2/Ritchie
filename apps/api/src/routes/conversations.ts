@@ -21,9 +21,10 @@ const idParam = validator("param", (value, c) => {
 	return result.data;
 });
 
-const listQuery = validator("query", (value) => ({
-	needsReplyOnly: value.needsReply === "1",
-}));
+/** `?needsReply=1` lists only conversations that need a reply. */
+const listQuery = validator("query", (value): { needsReply?: string } =>
+	value.needsReply === "1" ? { needsReply: "1" } : {},
+);
 
 /**
  * The salon's conversations (spec 004). Mounted under the salon routes, so
@@ -50,7 +51,7 @@ export function conversationRoutes({
 				db,
 				salonOf(c.get("auth")),
 				now(),
-				c.req.valid("query"),
+				{ needsReplyOnly: c.req.valid("query").needsReply === "1" },
 			);
 			return c.json(result, 200);
 		})
