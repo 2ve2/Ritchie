@@ -15,8 +15,16 @@ describe("parseEnv", () => {
 				PORT: 3000,
 				NODE_ENV: "development",
 				WHATSAPP_DATA_DIR: "./data/whatsapp",
+				GEMINI_MODEL: "gemini-4-hydrogen",
 			},
 		});
+	});
+
+	test("the Gemini key is optional; an empty one counts as unset", () => {
+		const result = parseEnv({ ...valid, GEMINI_API_KEY: "" });
+		expect(result.ok && result.env.GEMINI_API_KEY).toBeUndefined();
+		const set = parseEnv({ ...valid, GEMINI_MODEL: "gemini-3.5-flash-lite" });
+		expect(set.ok && set.env.GEMINI_MODEL).toBe("gemini-3.5-flash-lite");
 	});
 
 	test("treats empty strings as unset", () => {
