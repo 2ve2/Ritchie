@@ -188,7 +188,8 @@ export class WhatsAppManager {
 	/**
 	 * Sends a text to a customer within the salon's limits (FR-8): queued,
 	 * "typing…" during a random delay, at most N per minute. The sent message
-	 * is stored in the conversation. Resolves with WhatsApp's message id.
+	 * is stored in the conversation. Resolves with WhatsApp's message id once
+	 * WhatsApp accepts it, even if storing it fails (that is logged).
 	 */
 	send(salonId: string, jid: string, text: string): Promise<string> {
 		let queue = this.#queues.get(salonId);
@@ -235,6 +236,9 @@ export class WhatsAppManager {
 				const sent = await live().socket.sendMessage(jid, { text });
 				const id = sent?.key.id;
 				if (!id) throw new Error("WhatsApp returned no message id");
+				// The customer has the message now. A storage failure must not
+				// turn it into a failed send: the caller could retry and send it
+				// twice, and the per-minute count would miss it.
 				await saveMessage(this.#db, salonId, {
 					waMessageId: id,
 					customerJid: jid,
@@ -243,6 +247,12 @@ export class WhatsAppManager {
 					body: text,
 					sentAt: this.#now(),
 					direction: "out",
+				}).catch((error: unknown) => {
+					console.error(
+						"[whatsapp] sent a reply but could not store it",
+						{ salonId },
+						error instanceof Error ? error.message : error,
+					);
 				});
 				return id;
 			},

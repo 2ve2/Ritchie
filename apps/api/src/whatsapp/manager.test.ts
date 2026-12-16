@@ -364,6 +364,26 @@ describe.skipIf(!db)("WhatsAppManager", () => {
 		expect(slept).toEqual([2500, 0]);
 	});
 
+	test("a delivered reply counts as sent even if storing it fails", async () => {
+		const salon = await linkedSalon();
+		manager.setLimits(salon.id, {
+			minDelayMs: 0,
+			maxDelayMs: 0,
+			maxPerMinute: 5,
+		});
+		// Storing fails: the salon row is gone, so the conversation insert breaks.
+		await db.delete(salons).where(eq(salons.id, salon.id));
+		const errors = spyOn(console, "error").mockImplementation(() => {});
+
+		const id = await manager.send(salon.id, "c@s.whatsapp.net", "hi");
+		const logged = errors.mock.calls.length;
+		errors.mockRestore();
+
+		expect(id).toBe("OUT1");
+		expect(latest().sent).toHaveLength(1);
+		expect(logged).toBe(1);
+	});
+
 	test("sending without a connection fails clearly", async () => {
 		const { salon } = await seedSalon(db);
 		await expect(
