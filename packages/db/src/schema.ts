@@ -1,6 +1,7 @@
 import {
 	type AssistantSettings,
 	defaultAssistantSettings,
+	handoffReasons,
 	userRoles,
 } from "@ritchie/shared";
 import { relations, sql } from "drizzle-orm";
@@ -122,10 +123,17 @@ export const conversations = pgTable(
 		lastMessageAt: instant().notNull(),
 		/** The assistant stays silent here until then: the salon wrote from its phone (spec 003, FR-7). */
 		pausedUntil: instant(),
+		/** Set when the assistant hands off; cleared when the salon acts (spec 004, FR-3). */
+		needsReplySince: instant(),
+		handoffReason: text({ enum: handoffReasons }),
 		createdAt: instant().notNull().defaultNow(),
 	},
 	(t) => [
 		uniqueIndex("conversations_salon_customer").on(t.salonId, t.customerJid),
+		check(
+			"conversations_handoff_reason_valid",
+			sql`${t.handoffReason} in ('unknown_answer', 'human_requested', 'booking', 'complaint')`,
+		),
 	],
 );
 
@@ -161,6 +169,29 @@ export const messages = pgTable(
 		check(
 			"messages_kind_valid",
 			sql`${t.kind} in ('text', 'image', 'audio', 'video', 'document', 'sticker', 'other')`,
+		),
+	],
+);
+
+/** One row per handoff, for the monthly count (spec 004, FR-10). */
+export const handoffs = pgTable(
+	"handoffs",
+	{
+		id: uuid().primaryKey().defaultRandom(),
+		salonId: uuid()
+			.notNull()
+			.references(() => salons.id, { onDelete: "cascade" }),
+		conversationId: uuid()
+			.notNull()
+			.references(() => conversations.id, { onDelete: "cascade" }),
+		reason: text({ enum: handoffReasons }).notNull(),
+		createdAt: instant().notNull().defaultNow(),
+	},
+	(t) => [
+		index("handoffs_salon_created").on(t.salonId, t.createdAt),
+		check(
+			"handoffs_reason_valid",
+			sql`${t.reason} in ('unknown_answer', 'human_requested', 'booking', 'complaint')`,
 		),
 	],
 );
