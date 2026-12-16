@@ -10,7 +10,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { api } from "@/lib/api";
-import { dateLabel, limitLabel, statusLabel } from "@/lib/salon-labels";
+import { dateLabel, statusLabel, usageLabel } from "@/lib/salon-labels";
 import { whatsappStatusLabel } from "@/lib/whatsapp";
 
 export const Route = createFileRoute("/owner/")({
@@ -45,7 +45,8 @@ function SalonsPage() {
 					<TableHead>الحالة</TableHead>
 					<TableHead>الواتساب</TableHead>
 					<TableHead>ينتهي الاشتراك</TableHead>
-					<TableHead>الرسائل شهرياً</TableHead>
+					<TableHead>ردود هذا الشهر</TableHead>
+					<TableHead>محادثات هذا الشهر</TableHead>
 				</TableRow>
 			</TableHeader>
 			<TableBody>
@@ -84,10 +85,32 @@ function SalonsPage() {
 							</Badge>
 						</TableCell>
 						<TableCell>{dateLabel(salon.subscriptionEndsOn)}</TableCell>
-						<TableCell>{limitLabel(salon.limits.monthlyMessages)}</TableCell>
+						<TableCell>
+							<UsageCell
+								used={salon.usage.messages}
+								limit={salon.limits.monthlyMessages}
+							/>
+						</TableCell>
+						<TableCell>
+							<UsageCell
+								used={salon.usage.conversations}
+								limit={salon.limits.monthlyConversations}
+							/>
+						</TableCell>
 					</TableRow>
 				))}
 			</TableBody>
 		</Table>
+	);
+}
+
+/** This month's usage against the limit; red at the limit (spec 003, FR-12). */
+function UsageCell({ used, limit }: { used: number; limit: number | null }) {
+	const full = limit !== null && used >= limit;
+	return (
+		<span className={full ? "font-medium text-destructive" : undefined}>
+			{usageLabel(used, limit)}
+			{full ? " — وصل الحد" : null}
+		</span>
 	);
 }
