@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
 	type AuthenticationCreds,
@@ -43,12 +43,34 @@ export class SalonStore {
 		return new SalonStore(SalonStore.path(dir, salonId));
 	}
 
-	/** Deletes the salon's file and its WAL companions. Close the store first. */
+	/**
+	 * Deletes the salon's file, its WAL companions, and any logged-out mark.
+	 * Close the store first.
+	 */
 	static remove(dir: string, salonId: string): void {
 		const base = SalonStore.path(dir, salonId);
-		for (const file of [base, `${base}-wal`, `${base}-shm`]) {
+		const mark = SalonStore.#loggedOutPath(dir, salonId);
+		for (const file of [base, `${base}-wal`, `${base}-shm`, mark]) {
 			rmSync(file, { force: true });
 		}
+	}
+
+	/**
+	 * Remembers that WhatsApp ended this salon's session (logged out from the
+	 * phone), so it still shows as disconnected after a restart (spec 002,
+	 * FR-5). `remove` clears it.
+	 */
+	static markLoggedOut(dir: string, salonId: string): void {
+		mkdirSync(dir, { recursive: true });
+		writeFileSync(SalonStore.#loggedOutPath(dir, salonId), "");
+	}
+
+	static wasLoggedOut(dir: string, salonId: string): boolean {
+		return existsSync(SalonStore.#loggedOutPath(dir, salonId));
+	}
+
+	static #loggedOutPath(dir: string, salonId: string): string {
+		return join(dir, `${salonId}.logged-out`);
 	}
 
 	/**

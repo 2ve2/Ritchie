@@ -213,6 +213,32 @@ describe.skipIf(!db)("WhatsAppManager", () => {
 		});
 	});
 
+	test("a logged-out salon still shows disconnected after a restart, until relinked", async () => {
+		const salon = await linkedSalon();
+		latest().close(DisconnectReason.loggedOut);
+		manager.shutdown();
+
+		const restarted = new WhatsAppManager({
+			db,
+			dataDir: dir,
+			createSocket: (config) => {
+				const socket = new FakeSocket(config);
+				sockets.push(socket);
+				return socket;
+			},
+		});
+		const before = sockets.length;
+		await restarted.startAll();
+		expect(sockets.length).toBe(before);
+		expect(restarted.state(salon.id).status).toBe("disconnected");
+
+		restarted.link(salon.id);
+		await restarted.unlink(salon.id);
+		restarted.shutdown();
+		const again = new WhatsAppManager({ db, dataDir: dir });
+		expect(again.state(salon.id).status).toBe("not_linked");
+	});
+
 	test("startAll reconnects linked active salons only (AC-2)", async () => {
 		const salon = await linkedSalon();
 		const suspended = await seedSalon(db, { username: "s2", suspended: true });
