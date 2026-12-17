@@ -73,6 +73,49 @@ describe.skipIf(!db)("assistant routes", () => {
 		);
 	});
 
+	test("booking rules and service limits are saved and checked (spec 005, FR-1)", async () => {
+		const app = createApp({ db });
+		const { username, password } = await seedSalon(db);
+		const cookie = await login(app, username, password);
+		const withBooking: AssistantSettings = {
+			...settings,
+			services: [
+				{
+					name: "قص",
+					priceSar: 80,
+					durationMinutes: 45,
+					maxAtOnce: 2,
+					note: "",
+				},
+			],
+			booking: { enabled: true, capacity: 3, daysAhead: 14, noticeHours: 0 },
+		};
+		expect((await put(app, cookie, withBooking)).status).toBe(200);
+		const after = await app.request("/api/salon/assistant", {
+			headers: { cookie },
+		});
+		expect(((await after.json()) as { assistant: unknown }).assistant).toEqual(
+			withBooking,
+		);
+		for (const booking of [
+			{ ...withBooking.booking, capacity: 0 },
+			{ ...withBooking.booking, daysAhead: 366 },
+			{ ...withBooking.booking, noticeHours: 73 },
+		]) {
+			expect((await put(app, cookie, { ...withBooking, booking })).status).toBe(
+				400,
+			);
+		}
+		expect(
+			(
+				await put(app, cookie, {
+					...withBooking,
+					services: [{ ...withBooking.services[0], maxAtOnce: 0 }],
+				})
+			).status,
+		).toBe(400);
+	});
+
 	test("invalid settings are rejected and nothing is saved", async () => {
 		const app = createApp({ db });
 		const { username, password } = await seedSalon(db);
