@@ -15,3 +15,4 @@ Use these terms in specs, code, issues, and PRs.
 | **Subscription** | The period a salon may use Ritchie. When it ends, the assistant stops replying. |
 | **Booking** | An appointment a customer holds at a salon for one service, at a start time. Made, moved, or cancelled by the assistant on WhatsApp; the salon owner can cancel it. |
 | **Booking provider** | Where bookings live. Ritchie's own calendar first; an outside booking system can replace it. |
+| **Reminder** | One WhatsApp message to a customer a set number of hours before their booking. Sent by Ritchie, not written by the assistant. |
