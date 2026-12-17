@@ -13,3 +13,5 @@ Use these terms in specs, code, issues, and PRs.
 | **Conversation** | The message thread between one customer and one salon. |
 | **Handoff** | The assistant stops replying in a conversation so a human at the salon can take over. |
 | **Subscription** | The period a salon may use Ritchie. When it ends, the assistant stops replying. |
+| **Booking** | An appointment a customer holds at a salon for one service, at a start time. Made, moved, or cancelled by the assistant on WhatsApp; the salon owner can cancel it. |
+| **Booking provider** | Where bookings live. Ritchie's own calendar first; an outside booking system can replace it. |

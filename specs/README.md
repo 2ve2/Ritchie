@@ -37,3 +37,4 @@ Branch + PR     one PR per issue, "Closes #N", rebase-merged into main
 | 002 | [WhatsApp connection](002-whatsapp/spec.md) | Done |
 | 003 | [Assistant replies](003-assistant/spec.md) | Approved, in progress |
 | 004 | [Handoff and conversations](004-handoff/spec.md) | Approved, in progress |
+| 005 | [Booking](005-booking/spec.md) | In review |
