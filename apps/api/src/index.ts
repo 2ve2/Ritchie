@@ -49,6 +49,7 @@ const app = createApp({
 	db,
 	whatsapp,
 	events,
+	bookings,
 	assistantAvailable: Boolean(env.GEMINI_API_KEY),
 	logRequests: true,
 	secureCookies: env.NODE_ENV === "production",

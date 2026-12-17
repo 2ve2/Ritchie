@@ -22,6 +22,7 @@ export {
 	BOOKING_STEP_MINUTES,
 	type BookingAction,
 	type BookingActor,
+	type BookingDto,
 	type BookingStatus,
 	bookingActions,
 	bookingActors,
