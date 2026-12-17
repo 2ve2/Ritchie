@@ -7,6 +7,8 @@ import {
 } from "@tanstack/react-router";
 import { cn } from "cn";
 import {
+	BellOff,
+	BellRing,
 	CalendarCheck,
 	CalendarX2,
 	ChevronLeft,
@@ -249,6 +251,27 @@ function Agenda({
 	);
 }
 
+/** Whether the customer got their reminder (spec 006, FR-9). */
+function ReminderBadge({ state }: { state: BookingDto["reminder"] }) {
+	if (state === "sent") {
+		return (
+			<Badge variant="success">
+				<BellRing />
+				تم التذكير
+			</Badge>
+		);
+	}
+	if (state === "failed") {
+		return (
+			<Badge variant="outline" className="text-muted-foreground">
+				<BellOff />
+				لم يُرسل التذكير
+			</Badge>
+		);
+	}
+	return null;
+}
+
 function BookingRow({
 	booking: b,
 	onDone,
@@ -301,6 +324,7 @@ function BookingRow({
 					) : past ? (
 						<Badge variant="secondary">انتهى وقته</Badge>
 					) : null}
+					{cancelled ? null : <ReminderBadge state={b.reminder} />}
 				</div>
 				<div className="flex min-w-0 items-center gap-1.5 text-muted-foreground text-sm">
 					{b.conversationId ? (

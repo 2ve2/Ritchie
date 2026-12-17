@@ -7,7 +7,12 @@ export type Me = {
 	id: string;
 	username: string;
 	role: UserRole;
-	salon: { id: string; name: string; booking: boolean } | null;
+	salon: {
+		id: string;
+		name: string;
+		booking: boolean;
+		reminders: boolean;
+	} | null;
 };
 
 /** The logged-in user, or null. Redirects to the login page with a notice when the salon is inactive. */
