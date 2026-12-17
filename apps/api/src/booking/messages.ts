@@ -63,3 +63,8 @@ export function bookingNotice(
 		)
 		.join("\n");
 }
+
+/** Sent when the salon owner cancels a booking (FR-10). */
+export function salonCancelNotice(booking: Booking): string {
+	return `نعتذر منك، تم إلغاء موعدك: ${booking.serviceName}، ${bookingWhen(booking.startsAt)}. لحجز وقت آخر راسلنا هنا.`;
+}

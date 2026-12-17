@@ -4,6 +4,8 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { logger } from "hono/logger";
 import { LoginLimiter } from "./auth/login-limiter.ts";
+import { LocalCalendar } from "./booking/local-calendar.ts";
+import type { BookingProvider } from "./booking/provider.ts";
 import { SalonEvents } from "./events.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { healthRoutes } from "./routes/health.ts";
@@ -26,6 +28,8 @@ export type AppDeps = {
 	whatsapp?: WhatsAppPort;
 	/** Live events for salon dashboards. */
 	events?: SalonEvents;
+	/** Where bookings live. Defaults to Ritchie's own calendar (spec 005). */
+	bookings?: BookingProvider;
 	/** Whether a Gemini key is configured, so the assistant can reply. */
 	assistantAvailable?: boolean;
 	/** Log one line per request. Off in tests. */
@@ -45,6 +49,7 @@ export function createApp({
 	whatsapp = noWhatsApp,
 	assistantAvailable = false,
 	events = new SalonEvents(),
+	bookings = new LocalCalendar(db, { events, now }),
 	logRequests = false,
 	webDistDir,
 }: AppDeps) {
@@ -69,7 +74,7 @@ export function createApp({
 		.route("/api/owner", ownerRoutes({ db, now, whatsapp }))
 		.route(
 			"/api/salon",
-			salonRoutes({ db, now, whatsapp, assistantAvailable, events }),
+			salonRoutes({ db, now, whatsapp, assistantAvailable, events, bookings }),
 		);
 }
 

@@ -14,3 +14,18 @@ export const BOOKING_STEP_MINUTES = 15;
 
 /** Upcoming bookings one customer may hold at one salon (spec 005, FR-7). */
 export const MAX_UPCOMING_BOOKINGS = 3;
+
+/** A booking as the salon dashboard sees it (spec 005, FR-9). Times are ISO instants. */
+export type BookingDto = {
+	id: string;
+	conversationId: string | null;
+	/** The customer's name, or number when there is no name. */
+	customer: string;
+	serviceName: string;
+	durationMinutes: number;
+	priceSar: number;
+	startsAt: string;
+	endsAt: string;
+	status: BookingStatus;
+	cancelledBy: BookingActor | null;
+};

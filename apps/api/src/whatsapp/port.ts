@@ -13,6 +13,8 @@ export type WhatsAppPort = {
 	stop(salonId: string): void;
 	resume(salonId: string): void;
 	setLimits(salonId: string, limits: SendLimits): void;
+	/** Sends a text through the salon's queue and stores it (spec 002, FR-8). */
+	send(salonId: string, jid: string, text: string): Promise<string>;
 };
 
 /** Used when the app runs without WhatsApp (most tests): nothing is linked. */
@@ -27,4 +29,7 @@ export const noWhatsApp: WhatsAppPort = {
 	stop: () => {},
 	resume: () => {},
 	setLimits: () => {},
+	send: async () => {
+		throw new Error("WhatsApp is not linked");
+	},
 };

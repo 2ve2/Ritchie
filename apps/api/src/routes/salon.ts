@@ -9,9 +9,12 @@ import {
 	saveAssistantSettings,
 } from "../assistant/settings.ts";
 import { type AuthEnv, requireAuth } from "../auth/middleware.ts";
+import type { BookingProvider } from "../booking/provider.ts";
+import { bookingsToday } from "../booking/stats.ts";
 import type { SalonEvents } from "../events.ts";
 import { jsonBody } from "../validate.ts";
 import type { WhatsAppPort } from "../whatsapp/port.ts";
+import { bookingRoutes } from "./bookings.ts";
 import { conversationRoutes } from "./conversations.ts";
 
 /** Keeps proxies from closing a quiet event stream. Not a database query. */
@@ -24,6 +27,7 @@ export function salonRoutes({
 	whatsapp,
 	assistantAvailable,
 	events,
+	bookings,
 }: {
 	db: Db;
 	now: () => Date;
@@ -32,19 +36,22 @@ export function salonRoutes({
 	events: SalonEvents;
 	/** Whether a Gemini key is configured (spec 003, FR-13). */
 	assistantAvailable: boolean;
+	/** Where bookings live (spec 005). */
+	bookings: BookingProvider;
 }) {
 	return new Hono<AuthEnv>()
 		.use(requireAuth(db, now, "salon"))
 		.get("/", async (c) => {
 			const salonId = salonIdOf(c.get("auth"));
-			const [salon, usage] = await Promise.all([
+			const [salon, usage, today] = await Promise.all([
 				getSalon(db, salonId, now()),
 				monthlyUsage(db, salonId, now()),
+				bookingsToday(db, salonId, now()),
 			]);
 			if (!salon) {
 				return c.json(apiError("not_found", "Salon not found."), 404);
 			}
-			return c.json({ salon, usage }, 200);
+			return c.json({ salon, usage, bookingsToday: today }, 200);
 		})
 		.get("/assistant", async (c) => {
 			const assistant = await getAssistantSettings(
@@ -59,6 +66,7 @@ export function salonRoutes({
 			return c.json({ assistant }, 200);
 		})
 		.route("/conversations", conversationRoutes({ db, now, events }))
+		.route("/bookings", bookingRoutes({ now, bookings, whatsapp, events }))
 		.get("/events", (c) => {
 			// Conversation changes and handoffs pushed while the dashboard is
 			// open (spec 004, FR-8). No database query on a timer (NFR-1).
