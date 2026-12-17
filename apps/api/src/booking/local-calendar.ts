@@ -255,6 +255,9 @@ export class LocalCalendar implements BookingProvider {
 			bookingId: booking.id,
 			action,
 			by,
+			customer: booking.customerName ?? `+${booking.customerJid.split("@")[0]}`,
+			serviceName: booking.serviceName,
+			startsAt: booking.startsAt.toISOString(),
 		});
 	}
 }

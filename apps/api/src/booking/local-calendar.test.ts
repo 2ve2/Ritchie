@@ -102,6 +102,9 @@ describe.skipIf(!db)("LocalCalendar", () => {
 				bookingId: booked.value.id,
 				action: "booked",
 				by: "customer",
+				customer: "عميلة 1",
+				serviceName: "قص",
+				startsAt: at("16:00").toISOString(),
 			},
 		]);
 

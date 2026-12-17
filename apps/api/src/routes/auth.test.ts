@@ -32,7 +32,11 @@ describe.skipIf(!db)("auth API", () => {
 
 		const body = await (await me(sessionCookie(res))).json();
 		expect(body).toMatchObject({
-			user: { username: "noura", role: "salon", salon: { id: salon.id } },
+			user: {
+				username: "noura",
+				role: "salon",
+				salon: { id: salon.id, booking: false },
+			},
 		});
 	});
 
