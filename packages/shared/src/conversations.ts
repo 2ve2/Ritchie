@@ -1,3 +1,5 @@
+import type { BookingAction, BookingActor } from "./bookings.ts";
+
 /** Who wrote a message (spec 003): the customer, the assistant, or the salon from its own phone. */
 export const messageAuthors = ["customer", "assistant", "salon"] as const;
 export type MessageAuthor = (typeof messageAuthors)[number];
@@ -45,8 +47,14 @@ export function conversationState(
 	return conversation.needsReplySince ? "needs_reply" : "salon";
 }
 
-/** Pushed to the salon's open dashboard (spec 004, FR-8, FR-9). */
+/** Pushed to the salon's open dashboard (spec 004, FR-8, FR-9; spec 005, FR-11). */
 export type SalonEvent =
+	| {
+			type: "booking";
+			bookingId: string;
+			action: BookingAction;
+			by: BookingActor;
+	  }
 	| { type: "conversation"; conversationId: string }
 	| {
 			type: "handoff";

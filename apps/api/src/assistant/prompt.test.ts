@@ -14,9 +14,16 @@ describe("buildSystemPrompt", () => {
 						name: "صبغة",
 						priceSar: 250,
 						durationMinutes: 90,
+						maxAtOnce: null,
 						note: "شعر قصير",
 					},
-					{ name: "قص", priceSar: 80, durationMinutes: null, note: "" },
+					{
+						name: "قص",
+						priceSar: 80,
+						durationMinutes: null,
+						maxAtOnce: null,
+						note: "",
+					},
 				],
 				hours: {
 					sun: { open: "10:00", close: "22:00" },

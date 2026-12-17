@@ -71,6 +71,7 @@ const emptyService: Service = {
 	name: "",
 	priceSar: Number.NaN,
 	durationMinutes: null,
+	maxAtOnce: null,
 	note: "",
 };
 

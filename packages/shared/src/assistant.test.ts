@@ -7,7 +7,15 @@ import {
 const valid = {
 	...defaultAssistantSettings,
 	enabled: true,
-	services: [{ name: "صبغة", priceSar: 250, durationMinutes: 90, note: "" }],
+	services: [
+		{
+			name: "صبغة",
+			priceSar: 250,
+			durationMinutes: 90,
+			maxAtOnce: null,
+			note: "",
+		},
+	],
 	hours: {
 		sun: { open: "10:00", close: "22:00" },
 		fri: null,
@@ -42,14 +50,28 @@ describe("assistantSettingsSchema", () => {
 			"a negative price",
 			{
 				services: [
-					{ name: "x", priceSar: -1, durationMinutes: null, note: "" },
+					{
+						name: "x",
+						priceSar: -1,
+						durationMinutes: null,
+						maxAtOnce: null,
+						note: "",
+					},
 				],
 			},
 		],
 		[
 			"an empty service name",
 			{
-				services: [{ name: " ", priceSar: 1, durationMinutes: null, note: "" }],
+				services: [
+					{
+						name: " ",
+						priceSar: 1,
+						durationMinutes: null,
+						maxAtOnce: null,
+						note: "",
+					},
+				],
 			},
 		],
 	])("rejects %s", (_label, change) => {

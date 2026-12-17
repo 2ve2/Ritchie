@@ -22,7 +22,7 @@ test("one failing listener does not stop the others", () => {
 	events.subscribe("s", () => {
 		throw new Error("closed stream");
 	});
-	events.subscribe("s", (e) => got.push(e.conversationId));
+	events.subscribe("s", (e) => got.push(e.type));
 	events.publish("s", { type: "conversation", conversationId: "c1" });
-	expect(got).toEqual(["c1"]);
+	expect(got).toEqual(["conversation"]);
 });

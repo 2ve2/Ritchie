@@ -21,7 +21,15 @@ const HOUR = 60 * 60 * 1000;
 const settings: AssistantSettings = {
 	...defaultAssistantSettings,
 	enabled: true,
-	services: [{ name: "قص", priceSar: 80, durationMinutes: null, note: "" }],
+	services: [
+		{
+			name: "قص",
+			priceSar: 80,
+			durationMinutes: null,
+			maxAtOnce: null,
+			note: "",
+		},
+	],
 };
 
 describe.skipIf(!db)("Responder", () => {

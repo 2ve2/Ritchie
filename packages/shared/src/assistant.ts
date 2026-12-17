@@ -26,6 +26,8 @@ export const serviceSchema = z.object({
 	priceSar: z.number().min(0).max(100_000),
 	durationMinutes: z.number().int().min(1).max(1440).nullable(),
 	note: z.string().trim().max(200),
+	/** At most this many bookings of this service at once; null = only the salon's limit (spec 005, FR-1). */
+	maxAtOnce: z.number().int().min(1).max(50).nullable(),
 });
 
 /**
@@ -37,7 +39,18 @@ export const hoursSchema = z.partialRecord(
 	dayHoursSchema.nullable(),
 );
 
-/** Everything the salon owner sets for the assistant (spec 003, FR-1, FR-2, FR-7). */
+/** The salon's booking rules (spec 005, FR-1). */
+export const bookingSettingsSchema = z.object({
+	enabled: z.boolean(),
+	/** Customers the salon takes at the same time. */
+	capacity: z.number().int().min(1).max(50),
+	/** How many days ahead a customer can book. */
+	daysAhead: z.number().int().min(1).max(365),
+	/** How many hours before the start a booking must be made. */
+	noticeHours: z.number().int().min(0).max(72),
+});
+
+/** Everything the salon owner sets for the assistant (spec 003, FR-1, FR-2, FR-7; spec 005, FR-1). */
 export const assistantSettingsSchema = z.object({
 	enabled: z.boolean(),
 	services: z.array(serviceSchema).max(100),
@@ -46,8 +59,10 @@ export const assistantSettingsSchema = z.object({
 	mapUrl: z.union([z.literal(""), z.url({ protocol: /^https$/ }).max(500)]),
 	instructions: z.string().trim().max(4000),
 	handoffHours: z.number().int().min(1).max(168),
+	booking: bookingSettingsSchema,
 });
 
+export type BookingSettings = z.infer<typeof bookingSettingsSchema>;
 export type Service = z.infer<typeof serviceSchema>;
 export type AssistantSettings = z.infer<typeof assistantSettingsSchema>;
 
@@ -59,6 +74,7 @@ export const defaultAssistantSettings: AssistantSettings = {
 	mapUrl: "",
 	instructions: "",
 	handoffHours: 24,
+	booking: { enabled: false, capacity: 1, daysAhead: 30, noticeHours: 2 },
 };
 
 /** This month's assistant usage (spec 003, FR-10, FR-11). */

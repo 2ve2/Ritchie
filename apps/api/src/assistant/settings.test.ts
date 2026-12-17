@@ -28,7 +28,13 @@ describe.skipIf(!db)("assistant settings and usage", () => {
 			...defaultAssistantSettings,
 			enabled: true,
 			services: [
-				{ name: "صبغة", priceSar: 250, durationMinutes: 90, note: "" },
+				{
+					name: "صبغة",
+					priceSar: 250,
+					durationMinutes: 90,
+					maxAtOnce: null,
+					note: "",
+				},
 			],
 			hours: { sun: { open: "10:00", close: "22:00" }, fri: null },
 			instructions: "نستقبل النساء فقط.",

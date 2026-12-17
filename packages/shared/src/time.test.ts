@@ -1,8 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import {
+	addDays,
 	endOfDayInPlatformZone,
+	platformInstant,
 	startOfMonthInPlatformZone,
 	toPlatformDate,
+	toPlatformTime,
+	weekdayIndex,
 } from "./time.ts";
 
 describe("endOfDayInPlatformZone", () => {
@@ -49,5 +53,23 @@ describe("startOfMonthInPlatformZone", () => {
 				new Date("2027-01-31T21:30:00Z"),
 			).toISOString(),
 		).toBe("2027-01-31T21:00:00.000Z");
+	});
+});
+
+describe("Riyadh wall-clock helpers", () => {
+	test("16:00 in Riyadh is 13:00 UTC, and reads back as 16:00", () => {
+		const instant = platformInstant("2027-01-31", "16:00");
+		expect(instant.toISOString()).toBe("2027-01-31T13:00:00.000Z");
+		expect(toPlatformTime(instant)).toBe("16:00");
+	});
+
+	test("addDays crosses months and years", () => {
+		expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+		expect(addDays("2027-03-01", -1)).toBe("2027-02-28");
+	});
+
+	test("weekdayIndex counts from Sunday", () => {
+		expect(weekdayIndex("2026-12-20")).toBe(0);
+		expect(weekdayIndex("2026-12-18")).toBe(5);
 	});
 });
