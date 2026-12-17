@@ -29,7 +29,7 @@ cancel(booking)                       → { ok } | { error }
 ```
 
 - The customer's upcoming bookings are listed in the system prompt with short refs (`b1`, `b2`); `move` and `cancel` take a ref. The responder maps refs to ids for this customer only (FR-6, NFR-3).
-- Up to 4 tool rounds per reply. Past that, or on any Gemini failure, no reply (NFR-4). A booking made in round 2 stays made even if round 3 fails; it is real and shows on the page.
+- Up to 4 tool rounds per reply. A 429 or 503 is retried once after 2 s. Past that, or on any other Gemini failure, no reply, unless a tool booked, moved, or cancelled in this reply: then the responder sends a fixed Arabic confirmation built from the tool results (NFR-4).
 - `thoughtSignature` parts are sent back unchanged, as Gemini requires.
 - Prompt rules: always call `find_free_times` before naming a time; book only after the customer picks; confirm with service, weekday, date, time; hand off "booking" when a tool returns `not_bookable` or `limit`.
 

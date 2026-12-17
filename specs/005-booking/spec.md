@@ -58,7 +58,7 @@ Customers ask the assistant for appointments every day, and today it can only ha
 - **NFR-1 Replaceable.** The assistant and dashboard reach bookings only through one interface (free times, book, move, cancel, list). Ritchie's own calendar is its first implementation; an outside system can be added later as a second one.
 - **NFR-2 Neon budget (000 NFR-6).** Bookings are read and written only when a customer message, a dashboard action, or a page load needs them. Nothing runs on a timer.
 - **NFR-3 Isolation.** The assistant's booking actions are scoped to the current salon and customer. A salon sees only its own bookings.
-- **NFR-4 Failure stays quiet.** If Gemini fails mid-booking, no booking is half-made and the customer gets no reply (003 NFR-2).
+- **NFR-4 Failure mid-booking.** Each booking action is whole or not done at all. A Gemini request refused because Gemini is overloaded is tried once more after about 2 seconds. If Gemini still fails after a booking was made, moved, or cancelled in that reply, the customer gets a fixed Arabic message with the service, weekday, date, and time. Otherwise, no reply (003 NFR-2).
 
 ## Acceptance criteria
 
@@ -86,4 +86,5 @@ None.
 - 2026-12-17 — Days ahead and minimum notice are salon settings, default 30 days and 2 hours.
 - 2026-12-17 — No Google Calendar now; later spec.
 - 2026-12-16 — Bookings per salon on the platform owner's list (from 004).
+- 2026-12-17 — Gemini was refusing about half its requests as overloaded during the real check. One retry after about 2 seconds on overload, for every reply; and a fixed Arabic confirmation when a booking action succeeded but the reply failed (NFR-4).
 - 2026-12-17 — Start times every 15 minutes, at most 3 upcoming bookings per customer, and a fixed Arabic message when the salon cancels (approved in PR #61).

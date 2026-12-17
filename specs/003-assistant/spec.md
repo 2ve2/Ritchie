@@ -55,7 +55,7 @@ Ritchie now hears customers on each salon's WhatsApp number, but nobody answers 
 ### Non-functional
 
 - **NFR-1 Neon budget (000 NFR-6).** The database is read and written only when messages arrive, replies go out, or someone saves settings or opens a page. Nothing runs on a timer against it.
-- **NFR-2 Failure stays quiet.** If Gemini fails or times out, the customer gets no reply and nothing broken; the error is logged without message text or numbers. No retry loop.
+- **NFR-2 Failure stays quiet.** If Gemini fails or times out, the customer gets no reply and nothing broken; the error is logged without message text or numbers. No retry loop; when Gemini answers that it is overloaded, the request is tried once more after about 2 seconds (decided in 005).
 - **NFR-3 Isolation.** One salon's slow or failing replies do not delay other salons.
 - **NFR-4 Privacy.** Customer messages are sent to Gemini only to produce that salon's reply, and are not logged.
 
