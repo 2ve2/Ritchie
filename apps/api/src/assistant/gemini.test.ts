@@ -1,5 +1,5 @@
-import { afterEach, expect, spyOn, test } from "bun:test";
-import { createGemini } from "./gemini.ts";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { createGemini, type Tools } from "./gemini.ts";
 
 const errors: { mockRestore(): void }[] = [];
 afterEach(() => {
@@ -128,6 +128,7 @@ test("an error status gives no reply and logs no message text", async () => {
 	const gemini = createGemini({
 		apiKey: "k",
 		model: "m",
+		retryDelayMs: 1,
 		fetch: respond({ error: { message: "busy" } }, 503),
 	});
 	expect(await gemini(request)).toBeNull();
@@ -166,4 +167,169 @@ test("a slow response times out with no reply", async () => {
 	});
 	expect(await gemini(request)).toBeNull();
 	expect(JSON.stringify(log.mock.calls)).toContain("timeout");
+});
+
+test("an overloaded request is tried once more, and only once (spec 005, NFR-4)", async () => {
+	quietErrors();
+	const statuses = (list: number[]) => {
+		let i = 0;
+		return async () => {
+			const status = list[i++] ?? 200;
+			return new Response(
+				JSON.stringify(
+					status === 200
+						? json({ reply: "أهلاً", handoff: "none" })
+						: { error: { message: "busy" } },
+				),
+				{ status },
+			);
+		};
+	};
+	const with_ = (list: number[]) =>
+		createGemini({
+			apiKey: "k",
+			model: "m",
+			retryDelayMs: 1,
+			fetch: statuses(list),
+		});
+	expect(await with_([503])(request)).toEqual({ text: "أهلاً", handoff: null });
+	expect(await with_([429])(request)).toEqual({ text: "أهلاً", handoff: null });
+	expect(await with_([503, 503])(request)).toBeNull();
+	expect(await with_([500])(request)).toBeNull();
+});
+
+describe("tools (spec 005)", () => {
+	const call = (name: string, args: unknown, id: string) => ({
+		candidates: [
+			{
+				content: {
+					role: "model",
+					parts: [
+						{ functionCall: { name, args, id }, thoughtSignature: `sig-${id}` },
+					],
+				},
+				finishReason: "STOP",
+			},
+		],
+	});
+	const tools = (log: unknown[] = []): Tools => ({
+		declarations: [
+			{
+				name: "find_free_times",
+				description: "free times",
+				parameters: { type: "object", properties: {} },
+			},
+		],
+		call: async (name, args) => {
+			log.push({ name, args });
+			return { times: ["16:00", "16:45"] };
+		},
+	});
+	const sequence = (bodies: unknown[], sent: unknown[] = []) => {
+		let i = 0;
+		return async (_url: string, init: RequestInit) => {
+			sent.push(JSON.parse(String(init.body)));
+			return new Response(JSON.stringify(bodies[i++]));
+		};
+	};
+
+	test("runs a call, sends the result back with the signature, then returns the reply", async () => {
+		const sent: { contents: unknown[]; tools?: unknown }[] = [];
+		const calls: unknown[] = [];
+		const gemini = createGemini({
+			apiKey: "k",
+			model: "m",
+			fetch: sequence(
+				[
+					call("find_free_times", { service: "قص", date: "2026-12-20" }, "c1"),
+					json({ reply: "عندنا ٤ و٤:٤٥", handoff: "none" }),
+				],
+				sent,
+			),
+		});
+		expect(await gemini({ ...request, tools: tools(calls) })).toEqual({
+			text: "عندنا ٤ و٤:٤٥",
+			handoff: null,
+		});
+		expect(calls).toEqual([
+			{ name: "find_free_times", args: { service: "قص", date: "2026-12-20" } },
+		]);
+		expect(sent[0]?.tools).toEqual([
+			{ functionDeclarations: tools().declarations },
+		]);
+		expect(sent[1]?.contents.slice(-2)).toEqual([
+			{
+				role: "model",
+				parts: [
+					{
+						functionCall: {
+							name: "find_free_times",
+							args: { service: "قص", date: "2026-12-20" },
+							id: "c1",
+						},
+						thoughtSignature: "sig-c1",
+					},
+				],
+			},
+			{
+				role: "user",
+				parts: [
+					{
+						functionResponse: {
+							name: "find_free_times",
+							id: "c1",
+							response: { times: ["16:00", "16:45"] },
+						},
+					},
+				],
+			},
+		]);
+	});
+
+	test("without tools, no tools are declared", async () => {
+		const sent: { tools?: unknown }[] = [];
+		const gemini = createGemini({
+			apiKey: "k",
+			model: "m",
+			fetch: sequence([json({ reply: "أهلاً", handoff: "none" })], sent),
+		});
+		await gemini(request);
+		expect(sent[0]).not.toHaveProperty("tools");
+	});
+
+	test("too many rounds, or a call without tools, gives no reply", async () => {
+		quietErrors();
+		const loop = createGemini({
+			apiKey: "k",
+			model: "m",
+			maxToolRounds: 2,
+			fetch: async () =>
+				new Response(JSON.stringify(call("find_free_times", {}, "c"))),
+		});
+		expect(await loop({ ...request, tools: tools() })).toBeNull();
+		const noTools = createGemini({
+			apiKey: "k",
+			model: "m",
+			fetch: async () =>
+				new Response(JSON.stringify(call("find_free_times", {}, "c"))),
+		});
+		expect(await noTools(request)).toBeNull();
+	});
+
+	test("a tool that throws gives no reply", async () => {
+		const log = quietErrors();
+		const gemini = createGemini({
+			apiKey: "k",
+			model: "m",
+			fetch: sequence([call("find_free_times", {}, "c1")]),
+		});
+		const broken: Tools = {
+			...tools(),
+			call: async () => {
+				throw new TypeError("db down");
+			},
+		};
+		expect(await gemini({ ...request, tools: broken })).toBeNull();
+		expect(JSON.stringify(log.mock.calls)).toContain("tool failed");
+	});
 });
