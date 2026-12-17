@@ -6,13 +6,14 @@ import {
 } from "@tanstack/react-router";
 import {
 	Bot,
+	CalendarDays,
 	House,
 	MessagesSquare,
 	Settings,
 	Smartphone,
 	TriangleAlert,
 } from "lucide-react";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, type NavItem } from "@/components/app-shell";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { api } from "@/lib/api";
 import { requireRole } from "@/lib/auth";
@@ -54,6 +55,15 @@ function SalonLayout() {
 					badge: needsReply,
 					exact: false,
 				},
+				...(me.salon?.booking
+					? [
+							{
+								to: "/salon/bookings",
+								label: "الحجوزات",
+								icon: CalendarDays,
+							} satisfies NavItem,
+						]
+					: []),
 				{ to: "/salon/assistant", label: "المساعد", icon: Bot },
 				{ to: "/salon/whatsapp", label: "الواتساب", icon: Smartphone },
 				{ to: "/salon/settings", label: "الإعدادات", icon: Settings },

@@ -7,6 +7,11 @@ import type {
 } from "@ritchie/shared";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
+import {
+	bookingActionTitle,
+	bookingWhenLabel,
+	riyadhDate,
+} from "@/lib/bookings";
 import { DATE_LOCALE, NUMBER_LOCALE } from "@/lib/salon-labels";
 import { formatPhone } from "@/lib/whatsapp";
 
@@ -85,9 +90,10 @@ export function clockLabel(iso: string): string {
 }
 
 /**
- * Keeps the salon dashboard live (spec 004, FR-8, FR-9): every event from the
- * server reloads the open page's data (batched), and a handoff shows a
- * browser notification when the salon owner allowed them. No polling.
+ * Keeps the salon dashboard live (spec 004, FR-8, FR-9; spec 005, FR-11):
+ * every event from the server reloads the open page's data (batched), and a
+ * handoff or a customer's booking change shows a browser notification when
+ * the salon owner allowed them. No polling.
  */
 export function useSalonEvents() {
 	const router = useRouter();
@@ -105,11 +111,34 @@ export function useSalonEvents() {
 				SalonEvent,
 				{ type: "handoff" }
 			>;
-			notify(event, () =>
-				router.navigate({
-					to: "/salon/conversations/$id",
-					params: { id: event.conversationId },
-				}),
+			notify(
+				"محادثة تحتاج رد",
+				`${event.customer}: ${reasonLabel[event.reason]}`,
+				event.conversationId,
+				() =>
+					router.navigate({
+						to: "/salon/conversations/$id",
+						params: { id: event.conversationId },
+					}),
+			);
+		});
+		source.addEventListener("booking", (message: MessageEvent<string>) => {
+			reload();
+			const event = JSON.parse(message.data) as Extract<
+				SalonEvent,
+				{ type: "booking" }
+			>;
+			// The salon owner's own cancellations need no alert.
+			if (event.by !== "customer") return;
+			notify(
+				bookingActionTitle[event.action],
+				`${event.customer}: ${event.serviceName}، ${bookingWhenLabel(event.startsAt)}`,
+				`${event.bookingId}-${event.action}`,
+				() =>
+					router.navigate({
+						to: "/salon/bookings",
+						search: { from: riyadhDate(event.startsAt) },
+					}),
 			);
 		});
 		return () => {
@@ -119,15 +148,12 @@ export function useSalonEvents() {
 	}, [router]);
 }
 
-function notify(
-	event: Extract<SalonEvent, { type: "handoff" }>,
-	open: () => void,
-) {
+function notify(title: string, body: string, tag: string, open: () => void) {
 	if (typeof Notification === "undefined") return;
 	if (Notification.permission !== "granted") return;
-	const notification = new Notification("محادثة تحتاج رد", {
-		body: `${event.customer}: ${reasonLabel[event.reason]}`,
-		tag: event.conversationId,
+	const notification = new Notification(title, {
+		body,
+		tag,
 		lang: "ar",
 		dir: "rtl",
 	});
