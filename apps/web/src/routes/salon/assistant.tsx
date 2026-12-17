@@ -8,6 +8,7 @@ import {
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import { cn } from "cn";
 import {
+	BellRing,
 	Bot,
 	CalendarCheck,
 	CircleCheck,
@@ -37,6 +38,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
+import { riyadhDate, shiftDate, weekdayDateLabel } from "@/lib/bookings";
 import { readError } from "@/lib/errors";
 import { NUMBER_LOCALE } from "@/lib/salon-labels";
 
@@ -80,7 +82,10 @@ const emptyService: Service = {
 
 function AssistantPage() {
 	const loaded = Route.useLoaderData();
-	const bookingPermitted = layout.useRouteContext().me.salon?.booking ?? false;
+	const salon = layout.useRouteContext().me.salon;
+	const bookingPermitted = salon?.booking ?? false;
+	// Reminders are for bookings, so they need both permissions (spec 006, FR-2).
+	const remindersPermitted = bookingPermitted && (salon?.reminders ?? false);
 	const [settings, setSettings] = useState<AssistantSettings>(loaded.assistant);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -111,7 +116,7 @@ function AssistantPage() {
 		const parsed = assistantSettingsSchema.safeParse(settings);
 		if (!parsed.success) {
 			setError(
-				"تحقق من البيانات: كل خدمة تحتاج اسم وسعر، وأوقات العمل بصيغة صحيحة، ورابط الخريطة يبدأ بـ https، وأرقام الحجز ضمن حدودها.",
+				"تحقق من البيانات: كل خدمة تحتاج اسم وسعر، وأوقات العمل بصيغة صحيحة، ورابط الخريطة يبدأ بـ https، وأرقام الحجز والتذكير ضمن حدودها.",
 			);
 			return;
 		}
@@ -327,6 +332,16 @@ function AssistantPage() {
 						update({ booking: { ...settings.booking, ...booking } })
 					}
 					onServiceChange={setService}
+				/>
+			) : null}
+
+			{remindersPermitted ? (
+				<RemindersCard
+					settings={settings}
+					salonName={salon?.name ?? ""}
+					onChange={(reminders) =>
+						update({ reminders: { ...settings.reminders, ...reminders } })
+					}
 				/>
 			) : null}
 
@@ -610,6 +625,100 @@ function BookingCard({
 						</div>
 					</div>
 				) : null}
+			</CardContent>
+		</Card>
+	);
+}
+
+/** One reminder before each booking (spec 006, FR-1), shown with the permission. */
+function RemindersCard({
+	settings,
+	salonName,
+	onChange,
+}: {
+	settings: AssistantSettings;
+	salonName: string;
+	onChange: (change: Partial<AssistantSettings["reminders"]>) => void;
+}) {
+	const { reminders, booking } = settings;
+	const hours = Number.isNaN(reminders.hoursBefore)
+		? ""
+		: reminders.hoursBefore;
+	const service =
+		settings.services.find((s) => s.name.trim() && s.durationMinutes)?.name ??
+		"قص";
+	// As the server writes it: "السبت 19 ديسمبر", no comma after the weekday.
+	const day = weekdayDateLabel(shiftDate(riyadhDate(), 2)).replace("،", "");
+	return (
+		<Card>
+			<CardHeader>
+				<CardTitle className="flex items-center gap-2">
+					<BellRing className="size-5 text-primary" />
+					التذكير
+				</CardTitle>
+				<CardDescription>
+					رسالة واتساب واحدة لكل عميل حاجز، قبل موعده بالوقت اللي تحدده.
+				</CardDescription>
+			</CardHeader>
+			<CardContent className="flex flex-col gap-5">
+				<div
+					className={cn(
+						"flex items-center gap-3 rounded-xl border p-3",
+						reminders.enabled && "border-primary/30 bg-secondary/40",
+					)}
+				>
+					<div className="flex flex-1 flex-col gap-0.5">
+						<label htmlFor="remindersEnabled" className="font-medium text-sm">
+							{reminders.enabled ? "التذكير شغال" : "التذكير مطفي"}
+						</label>
+						<p className="text-muted-foreground text-xs">
+							{reminders.enabled
+								? "وإذا رد العميل يبي يغيّر أو يلغي، المساعد يتصرف."
+								: "ما يوصل عملاءك تذكير بمواعيدهم."}
+						</p>
+					</div>
+					<Switch
+						id="remindersEnabled"
+						checked={reminders.enabled}
+						onCheckedChange={(enabled) => onChange({ enabled })}
+					/>
+				</div>
+
+				{reminders.enabled && !booking.enabled ? (
+					<p className="flex items-start gap-2 text-destructive text-sm">
+						<TriangleAlert className="mt-0.5 size-4 shrink-0" />
+						الحجز مطفي، فما فيه حجوزات جديدة. التذكير يوصل للحجوزات اللي قبل.
+					</p>
+				) : null}
+
+				<div className="grid gap-4 sm:grid-cols-3">
+					<Field
+						label="قبل الموعد بـ"
+						htmlFor="remindersHoursBefore"
+						hint="24 يعني قبله بيوم. من 1 إلى 72."
+					>
+						<UnitInput
+							id="remindersHoursBefore"
+							unit="ساعة"
+							type="number"
+							dir="ltr"
+							min={1}
+							max={72}
+							value={hours}
+							onChange={(e) =>
+								onChange({ hoursBefore: wholeNumber(e.target.value) })
+							}
+						/>
+					</Field>
+					<div className="flex flex-col gap-2 sm:col-span-2">
+						<span className="font-medium text-sm">مثال على الرسالة</span>
+						<p className="rounded-xl rounded-ss-sm border bg-muted/40 px-3 py-2 text-sm leading-relaxed">
+							تذكير بموعدك في {salonName}: {service}، {day}،{" "}
+							<span className="whitespace-nowrap">الساعة 4:00 م</span>. للتغيير
+							أو الإلغاء راسلنا هنا.
+						</p>
+					</div>
+				</div>
 			</CardContent>
 		</Card>
 	);
