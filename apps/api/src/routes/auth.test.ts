@@ -35,7 +35,7 @@ describe.skipIf(!db)("auth API", () => {
 			user: {
 				username: "noura",
 				role: "salon",
-				salon: { id: salon.id, booking: false },
+				salon: { id: salon.id, booking: false, reminders: false },
 			},
 		});
 	});

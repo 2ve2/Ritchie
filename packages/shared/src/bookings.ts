@@ -9,6 +9,14 @@ export type BookingActor = (typeof bookingActors)[number];
 export const bookingActions = ["booked", "moved", "cancelled"] as const;
 export type BookingAction = (typeof bookingActions)[number];
 
+/**
+ * What became of a booking's reminder (spec 006): sent, or due but not sent
+ * (WhatsApp disconnected, the send failed, or the monthly limit was reached).
+ * Null until it is due.
+ */
+export const reminderStates = ["sent", "failed"] as const;
+export type ReminderState = (typeof reminderStates)[number];
+
 /** Start times fall on this step, in minutes (spec 005, FR-3). */
 export const BOOKING_STEP_MINUTES = 15;
 
@@ -28,4 +36,5 @@ export type BookingDto = {
 	endsAt: string;
 	status: BookingStatus;
 	cancelledBy: BookingActor | null;
+	reminder: ReminderState | null;
 };

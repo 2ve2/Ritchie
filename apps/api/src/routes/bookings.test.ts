@@ -140,6 +140,7 @@ describe.skipIf(!db)("booking routes", () => {
 			endsAt: "2026-12-19T15:45:00.000Z",
 			status: "confirmed",
 			cancelledBy: null,
+			reminder: null,
 		});
 		expect(bookings[1]).toMatchObject({
 			customer: "أنا",

@@ -4,6 +4,7 @@ import { createApp } from "./app.ts";
 import { createGemini } from "./assistant/gemini.ts";
 import { Responder } from "./assistant/responder.ts";
 import { LocalCalendar } from "./booking/local-calendar.ts";
+import { Reminders } from "./booking/reminders.ts";
 import { loadEnv } from "./env.ts";
 import { SalonEvents } from "./events.ts";
 import { WhatsAppManager } from "./whatsapp/manager.ts";
@@ -40,6 +41,8 @@ responder = new Responder({
 		? createGemini({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL })
 		: null,
 });
+// One WhatsApp reminder before each booking (spec 006), planned in memory.
+const reminders = new Reminders({ db, whatsapp, events });
 console.log(
 	env.GEMINI_API_KEY
 		? `assistant: replies with ${env.GEMINI_MODEL}`
@@ -50,6 +53,7 @@ const app = createApp({
 	whatsapp,
 	events,
 	bookings,
+	reminders,
 	assistantAvailable: Boolean(env.GEMINI_API_KEY),
 	logRequests: true,
 	secureCookies: env.NODE_ENV === "production",
@@ -68,11 +72,16 @@ console.log(`api listening on http://localhost:${server.port}`);
 whatsapp.startAll().catch((error) => {
 	console.error("[whatsapp] startup reconnect failed", error);
 });
+// Plan reminders still to send (spec 006, FR-7). One query at startup.
+reminders.start().catch((error) => {
+	console.error("[reminders] startup planning failed", error);
+});
 
 async function shutdown(signal: string) {
 	console.log(`${signal} received, shutting down`);
 	await server.stop();
 	responder?.shutdown();
+	reminders.shutdown();
 	whatsapp.shutdown();
 	await closeDb(db);
 	process.exit(0);

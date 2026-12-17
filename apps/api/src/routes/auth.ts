@@ -116,6 +116,8 @@ export function authRoutes({ db, now, limiter, secureCookies }: AuthDeps) {
 									name: salon.name,
 									/** Whether the platform owner allowed booking (spec 005). */
 									booking: salon.featureBooking,
+									/** Whether the platform owner allowed reminders (spec 006). */
+									reminders: salon.featureReminders,
 								}
 							: null,
 					},

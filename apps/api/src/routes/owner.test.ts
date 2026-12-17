@@ -139,6 +139,7 @@ describe.skipIf(!db)("owner and salon API", () => {
 				stop: (id) => calls.push(`stop ${id}`),
 				resume: (id) => calls.push(`resume ${id}`),
 			},
+			reminders: { salonChanged: (id) => calls.push(`reminders ${id}`) },
 		});
 		owner = await login("owner", "owner-password");
 		const { salon } = await seedSalon(db);
@@ -148,10 +149,14 @@ describe.skipIf(!db)("owner and salon API", () => {
 		await patch({ suspended: true });
 		await patch({ suspended: false });
 		await patch({ subscriptionEndsOn: "2000-01-01" });
+		// Reminders follow permissions and subscription (spec 006, FR-2).
 		expect(calls).toEqual([
 			`stop ${salon.id}`,
+			`reminders ${salon.id}`,
 			`resume ${salon.id}`,
+			`reminders ${salon.id}`,
 			`stop ${salon.id}`,
+			`reminders ${salon.id}`,
 		]);
 	});
 
