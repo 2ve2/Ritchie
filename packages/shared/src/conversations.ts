@@ -54,6 +54,11 @@ export type SalonEvent =
 			bookingId: string;
 			action: BookingAction;
 			by: BookingActor;
+			/** The customer's name, or number when there is no name. */
+			customer: string;
+			serviceName: string;
+			/** ISO instant of the (new) start. */
+			startsAt: string;
 	  }
 	| { type: "conversation"; conversationId: string }
 	| {

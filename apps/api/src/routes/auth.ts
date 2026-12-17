@@ -110,7 +110,14 @@ export function authRoutes({ db, now, limiter, secureCookies }: AuthDeps) {
 						id: user.id,
 						username: user.username,
 						role: user.role,
-						salon: salon ? { id: salon.id, name: salon.name } : null,
+						salon: salon
+							? {
+									id: salon.id,
+									name: salon.name,
+									/** Whether the platform owner allowed booking (spec 005). */
+									booking: salon.featureBooking,
+								}
+							: null,
 					},
 				},
 				200,

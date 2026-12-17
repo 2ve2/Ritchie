@@ -178,6 +178,9 @@ describe.skipIf(!db)("booking routes", () => {
 			bookingId: booking.id,
 			action: "cancelled",
 			by: "salon",
+			customer: "أنا",
+			serviceName: "قص",
+			startsAt: "2026-12-19T13:00:00.000Z",
 		});
 
 		expect((await post(`/bookings/${booking.id}/cancel`)).status).toBe(404);
