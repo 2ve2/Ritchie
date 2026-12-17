@@ -5,10 +5,11 @@ import {
 	type Weekday,
 	weekdays,
 } from "@ritchie/shared";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import { cn } from "cn";
 import {
 	Bot,
+	CalendarCheck,
 	CircleCheck,
 	Clock,
 	Hand,
@@ -48,6 +49,8 @@ export const Route = createFileRoute("/salon/assistant")({
 	component: AssistantPage,
 });
 
+const layout = getRouteApi("/salon");
+
 const dayNames: Record<Weekday, string> = {
 	sun: "الأحد",
 	mon: "الاثنين",
@@ -77,6 +80,7 @@ const emptyService: Service = {
 
 function AssistantPage() {
 	const loaded = Route.useLoaderData();
+	const bookingPermitted = layout.useRouteContext().me.salon?.booking ?? false;
 	const [settings, setSettings] = useState<AssistantSettings>(loaded.assistant);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -107,7 +111,7 @@ function AssistantPage() {
 		const parsed = assistantSettingsSchema.safeParse(settings);
 		if (!parsed.success) {
 			setError(
-				"تحقق من البيانات: كل خدمة تحتاج اسم وسعر، وأوقات العمل بصيغة صحيحة، ورابط الخريطة يبدأ بـ https.",
+				"تحقق من البيانات: كل خدمة تحتاج اسم وسعر، وأوقات العمل بصيغة صحيحة، ورابط الخريطة يبدأ بـ https، وأرقام الحجز ضمن حدودها.",
 			);
 			return;
 		}
@@ -316,6 +320,16 @@ function AssistantPage() {
 				</CardContent>
 			</Card>
 
+			{bookingPermitted ? (
+				<BookingCard
+					settings={settings}
+					onChange={(booking) =>
+						update({ booking: { ...settings.booking, ...booking } })
+					}
+					onServiceChange={setService}
+				/>
+			) : null}
+
 			<Card>
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2">
@@ -420,6 +434,184 @@ function AssistantPage() {
 				<FormError message={error} />
 			</div>
 		</form>
+	);
+}
+
+/** A whole number from a field, or NaN while it is empty, so it fails validation. */
+const wholeNumber = (value: string) =>
+	value === "" ? Number.NaN : Number(value);
+
+/** Booking rules (spec 005, FR-1), shown only when the salon has booking. */
+function BookingCard({
+	settings,
+	onChange,
+	onServiceChange,
+}: {
+	settings: AssistantSettings;
+	onChange: (change: Partial<AssistantSettings["booking"]>) => void;
+	onServiceChange: (index: number, change: Partial<Service>) => void;
+}) {
+	const { booking, services } = settings;
+	const named = services
+		.map((service, index) => ({ service, index }))
+		.filter(({ service }) => service.name.trim());
+	const bookable = named.filter(({ service }) => service.durationMinutes);
+	const noHours = !Object.values(settings.hours).some(Boolean);
+	const number = (value: number) => (Number.isNaN(value) ? "" : value);
+	return (
+		<Card>
+			<CardHeader>
+				<CardTitle className="flex items-center gap-2">
+					<CalendarCheck className="size-5 text-primary" />
+					الحجز
+				</CardTitle>
+				<CardDescription>
+					المساعد يحجز ويغيّر ويلغي مواعيد عملائك بنفسه، من الأوقات الفاضية فعلاً.
+				</CardDescription>
+			</CardHeader>
+			<CardContent className="flex flex-col gap-5">
+				<div
+					className={cn(
+						"flex items-center gap-3 rounded-xl border p-3",
+						booking.enabled && "border-primary/30 bg-secondary/40",
+					)}
+				>
+					<div className="flex flex-1 flex-col gap-0.5">
+						<label htmlFor="bookingEnabled" className="font-medium text-sm">
+							{booking.enabled ? "المساعد يحجز بنفسه" : "الحجز مطفي"}
+						</label>
+						<p className="text-muted-foreground text-xs">
+							{booking.enabled
+								? "يؤكد الموعد للعميل فوراً، ويظهر لك في صفحة الحجوزات."
+								: "طلبات الحجز تتحول لك في المحادثات."}
+						</p>
+					</div>
+					<Switch
+						id="bookingEnabled"
+						checked={booking.enabled}
+						onCheckedChange={(enabled) => onChange({ enabled })}
+					/>
+				</div>
+
+				{booking.enabled && (bookable.length === 0 || noHours) ? (
+					<p className="flex items-start gap-2 text-destructive text-sm">
+						<TriangleAlert className="mt-0.5 size-4 shrink-0" />
+						{bookable.length === 0
+							? "ما فيه خدمة لها مدة، فما يقدر المساعد يحجز شي. حدد مدة الخدمات فوق."
+							: "حدد أوقات العمل فوق، المساعد يحجز داخلها بس."}
+					</p>
+				) : null}
+
+				<div className="grid gap-4 sm:grid-cols-3">
+					<Field
+						label="عملاء في نفس الوقت"
+						htmlFor="bookingCapacity"
+						hint="كم عميل تخدم بنفس اللحظة. من 1 إلى 50."
+					>
+						<UnitInput
+							id="bookingCapacity"
+							unit="عميل"
+							type="number"
+							dir="ltr"
+							min={1}
+							max={50}
+							value={number(booking.capacity)}
+							onChange={(e) =>
+								onChange({ capacity: wholeNumber(e.target.value) })
+							}
+						/>
+					</Field>
+					<Field
+						label="يحجز لكم يوم قدام"
+						htmlFor="bookingDaysAhead"
+						hint="من 1 إلى 365."
+					>
+						<UnitInput
+							id="bookingDaysAhead"
+							unit="يوم"
+							type="number"
+							dir="ltr"
+							min={1}
+							max={365}
+							value={number(booking.daysAhead)}
+							onChange={(e) =>
+								onChange({ daysAhead: wholeNumber(e.target.value) })
+							}
+						/>
+					</Field>
+					<Field
+						label="أقل مدة قبل الموعد"
+						htmlFor="bookingNoticeHours"
+						hint="مثلاً 2: ما يحجز موعد بعد أقل من ساعتين. من 0 إلى 72."
+					>
+						<UnitInput
+							id="bookingNoticeHours"
+							unit="ساعة"
+							type="number"
+							dir="ltr"
+							min={0}
+							max={72}
+							value={number(booking.noticeHours)}
+							onChange={(e) =>
+								onChange({ noticeHours: wholeNumber(e.target.value) })
+							}
+						/>
+					</Field>
+				</div>
+
+				{named.length > 0 ? (
+					<div className="flex flex-col gap-2">
+						<div>
+							<h3 className="font-medium text-sm">حد لكل خدمة (اختياري)</h3>
+							<p className="text-muted-foreground text-xs">
+								لخدمة لها جهاز أو غرفة وحدة، مثل الليزر: حدها 1. الفاضي يعني حد
+								الصالون.
+							</p>
+						</div>
+						<div className="flex flex-col divide-y rounded-xl border">
+							{named.map(({ service, index }) => (
+								<div
+									key={index}
+									className="flex min-h-14 items-center justify-between gap-3 px-3 py-2"
+								>
+									<label
+										htmlFor={`service-${index}-max`}
+										className="min-w-0 truncate text-sm"
+									>
+										{service.name}
+									</label>
+									{service.durationMinutes ? (
+										<div className="w-32 shrink-0">
+											<UnitInput
+												id={`service-${index}-max`}
+												unit="بنفس الوقت"
+												type="number"
+												dir="ltr"
+												min={1}
+												max={50}
+												placeholder="—"
+												value={service.maxAtOnce ?? ""}
+												onChange={(e) =>
+													onServiceChange(index, {
+														maxAtOnce: e.target.value
+															? Number(e.target.value)
+															: null,
+													})
+												}
+											/>
+										</div>
+									) : (
+										<span className="shrink-0 text-muted-foreground text-xs">
+											ما تنحجز: حدد مدتها
+										</span>
+									)}
+								</div>
+							))}
+						</div>
+					</div>
+				) : null}
+			</CardContent>
+		</Card>
 	);
 }
 

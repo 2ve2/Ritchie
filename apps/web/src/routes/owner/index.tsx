@@ -1,5 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Bot, CircleCheck, Hand, Plus, Store } from "lucide-react";
+import { cn } from "cn";
+import {
+	Bot,
+	CalendarCheck,
+	CircleCheck,
+	Hand,
+	Plus,
+	Store,
+} from "lucide-react";
 import { PageHeader } from "@/components/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -53,8 +61,13 @@ function SalonsPage() {
 			value: salons.filter((s) => s.status === "active").length,
 			icon: CircleCheck,
 		},
-		{ label: "ردود هذا الشهر", value: sum((s) => s.usage.messages), icon: Bot },
-		{ label: "تحويلات هذا الشهر", value: sum((s) => s.handoffs), icon: Hand },
+		{ label: "ردود الشهر", value: sum((s) => s.usage.messages), icon: Bot },
+		{ label: "تحويلات الشهر", value: sum((s) => s.handoffs), icon: Hand },
+		{
+			label: "حجوزات الشهر",
+			value: sum((s) => s.bookings),
+			icon: CalendarCheck,
+		},
 	];
 
 	return (
@@ -71,10 +84,17 @@ function SalonsPage() {
 					</Button>
 				}
 			/>
-			<div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-				{stats.map((stat) => (
-					<Card key={stat.label} className="py-5">
-						<CardContent className="flex items-center justify-between px-5">
+			<div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
+				{stats.map((stat, i) => (
+					<Card
+						key={stat.label}
+						// Five cards: the last spans the row on phones, so none sits alone.
+						className={cn(
+							"py-5",
+							i === stats.length - 1 && "col-span-2 lg:col-span-1",
+						)}
+					>
+						<CardContent className="flex items-center justify-between gap-2 px-4 xl:px-5">
 							<div className="flex flex-col gap-1">
 								<span className="text-muted-foreground text-sm">
 									{stat.label}
@@ -132,6 +152,8 @@ function SalonsPage() {
 							</dd>
 							<dt className="text-muted-foreground">تحويلات هذا الشهر</dt>
 							<dd>{salon.handoffs.toLocaleString(NUMBER_LOCALE)}</dd>
+							<dt className="text-muted-foreground">حجوزات هذا الشهر</dt>
+							<dd>{salon.bookings.toLocaleString(NUMBER_LOCALE)}</dd>
 						</dl>
 					</Link>
 				))}
@@ -149,6 +171,7 @@ function SalonsPage() {
 							<TableHead>ردود هذا الشهر</TableHead>
 							<TableHead>محادثات هذا الشهر</TableHead>
 							<TableHead>تحويلات هذا الشهر</TableHead>
+							<TableHead>حجوزات هذا الشهر</TableHead>
 						</TableRow>
 					</TableHeader>
 					<TableBody>
@@ -206,6 +229,9 @@ function SalonsPage() {
 								</TableCell>
 								<TableCell>
 									{salon.handoffs.toLocaleString(NUMBER_LOCALE)}
+								</TableCell>
+								<TableCell>
+									{salon.bookings.toLocaleString(NUMBER_LOCALE)}
 								</TableCell>
 							</TableRow>
 						))}

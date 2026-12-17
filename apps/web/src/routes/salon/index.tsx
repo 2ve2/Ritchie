@@ -3,6 +3,7 @@ import { cn } from "cn";
 import {
 	ArrowLeft,
 	Bot,
+	CalendarCheck,
 	CalendarClock,
 	Circle,
 	CircleCheck,
@@ -42,9 +43,12 @@ export const Route = createFileRoute("/salon/")({
 const DAY = 24 * 60 * 60 * 1000;
 
 function SalonHome() {
-	const { salon, usage, assistant } = Route.useLoaderData();
+	const { salon, usage, assistant, bookingsToday } = Route.useLoaderData();
 	const { whatsapp, needsReply } = layout.useLoaderData();
 	const full = atLimit(usage, salon.limits);
+	const booking = salon.features.booking;
+	const top = booking ? "lg:col-span-3" : undefined;
+	const bottom = booking ? "lg:col-span-2" : undefined;
 	const daysLeft = Math.max(
 		0,
 		Math.ceil(
@@ -100,10 +104,34 @@ function SalonHome() {
 				</Alert>
 			) : null}
 
-			<div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+			<div
+				className={cn(
+					"grid grid-cols-2 gap-3 sm:gap-4",
+					// With booking: today's two actions on top, the three numbers below.
+					booking ? "lg:grid-cols-6" : "xl:grid-cols-4",
+				)}
+			>
+				{booking ? (
+					<StatCard
+						icon={CalendarCheck}
+						label="حجوزات اليوم"
+						value={bookingsToday.toLocaleString(NUMBER_LOCALE)}
+						className={top}
+						footer={
+							<Link
+								to="/salon/bookings"
+								className="flex items-center gap-1 font-medium text-primary"
+							>
+								افتح الحجوزات
+								<ArrowLeft className="size-3.5" />
+							</Link>
+						}
+					/>
+				) : null}
 				<StatCard
 					icon={MessagesSquare}
 					label="تحتاج رد"
+					className={top}
 					value={needsReply.toLocaleString(NUMBER_LOCALE)}
 					tone={needsReply > 0 ? "alert" : "default"}
 					footer={
@@ -120,6 +148,7 @@ function SalonHome() {
 				<StatCard
 					icon={Bot}
 					label="ردود المساعد هذا الشهر"
+					className={bottom}
 					value={usage.messages.toLocaleString(NUMBER_LOCALE)}
 					footer={
 						<Meter used={usage.messages} limit={salon.limits.monthlyMessages} />
@@ -128,6 +157,7 @@ function SalonHome() {
 				<StatCard
 					icon={Users}
 					label="عملاء رد عليهم"
+					className={bottom}
 					value={usage.conversations.toLocaleString(NUMBER_LOCALE)}
 					footer={
 						<Meter
@@ -139,6 +169,7 @@ function SalonHome() {
 				<StatCard
 					icon={CalendarClock}
 					label="باقي على الاشتراك"
+					className={cn(bottom, booking && "col-span-2")}
 					value={`${daysLeft.toLocaleString(NUMBER_LOCALE)} يوم`}
 					tone={daysLeft <= 7 ? "alert" : "default"}
 					footer={
@@ -229,15 +260,17 @@ function StatCard({
 	value,
 	footer,
 	tone = "default",
+	className,
 }: {
 	icon: typeof Bot;
 	label: string;
 	value: string;
 	footer: ReactNode;
 	tone?: "default" | "alert";
+	className?: string | undefined;
 }) {
 	return (
-		<Card className="gap-3 py-4 sm:py-5">
+		<Card className={cn("gap-3 py-4 sm:py-5", className)}>
 			<CardContent className="flex flex-col gap-3 px-4 sm:px-5">
 				<div className="flex items-start justify-between gap-2">
 					<span className="text-muted-foreground text-xs sm:text-sm">

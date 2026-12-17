@@ -1,10 +1,10 @@
 import type { ConversationSummaryDto } from "@ritchie/shared";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { cn } from "cn";
-import { Bell, BellOff, Bot, MessagesSquare, User } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { Bot, MessagesSquare, User } from "lucide-react";
+import type { ReactNode } from "react";
 import { PageHeader } from "@/components/app-shell";
-import { Button } from "@/components/ui/button";
+import { NotificationsButton } from "@/components/notifications-button";
 import { Card } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import {
@@ -179,42 +179,5 @@ function ConversationRow({
 				) : null}
 			</div>
 		</Link>
-	);
-}
-
-/** Browsers only allow asking after a click (spec 004, FR-9). */
-function NotificationsButton() {
-	const supported = typeof Notification !== "undefined";
-	const [permission, setPermission] = useState(
-		supported ? Notification.permission : "denied",
-	);
-	if (!supported) return null;
-	if (permission === "granted") {
-		return (
-			<span className="flex items-center gap-1 text-muted-foreground text-sm">
-				<Bell className="size-4" />
-				الإشعارات مفعّلة
-			</span>
-		);
-	}
-	if (permission === "denied") {
-		return (
-			<span className="flex items-center gap-1 text-muted-foreground text-sm">
-				<BellOff className="size-4" />
-				الإشعارات مقفلة من المتصفح
-			</span>
-		);
-	}
-	return (
-		<Button
-			size="sm"
-			variant="outline"
-			onClick={async () =>
-				setPermission(await Notification.requestPermission())
-			}
-		>
-			<Bell />
-			فعّل الإشعارات
-		</Button>
 	);
 }
