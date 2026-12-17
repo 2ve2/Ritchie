@@ -26,6 +26,12 @@ export async function getAssistantSettings(
 		mapUrl: row.mapUrl,
 		instructions: row.instructions,
 		handoffHours: row.handoffHours,
+		booking: {
+			enabled: row.bookingEnabled,
+			capacity: row.bookingCapacity,
+			daysAhead: row.bookingDaysAhead,
+			noticeHours: row.bookingNoticeHours,
+		},
 	};
 }
 
@@ -35,10 +41,18 @@ export async function saveAssistantSettings(
 	salonId: string,
 	settings: AssistantSettings,
 ): Promise<void> {
+	const { booking, ...rest } = settings;
+	const row = {
+		...rest,
+		bookingEnabled: booking.enabled,
+		bookingCapacity: booking.capacity,
+		bookingDaysAhead: booking.daysAhead,
+		bookingNoticeHours: booking.noticeHours,
+	};
 	await db
 		.insert(assistants)
-		.values({ salonId, ...settings })
-		.onConflictDoUpdate({ target: assistants.salonId, set: settings });
+		.values({ salonId, ...row })
+		.onConflictDoUpdate({ target: assistants.salonId, set: row });
 }
 
 const assistantRepliesThisMonth = (now: Date) =>

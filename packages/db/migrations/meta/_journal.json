@@ -43,6 +43,20 @@
       "when": 1797450942231,
       "tag": "0005_handoff",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797520332676,
+      "tag": "0006_booking",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797520334151,
+      "tag": "0007_backfill_service_max_at_once",
+      "breakpoints": true
     }
   ]
 }

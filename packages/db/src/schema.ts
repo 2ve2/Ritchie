@@ -1,5 +1,7 @@
 import {
 	type AssistantSettings,
+	bookingActors,
+	bookingStatuses,
 	defaultAssistantSettings,
 	handoffReasons,
 	messageAuthors,
@@ -13,6 +15,7 @@ import {
 	index,
 	integer,
 	jsonb,
+	numeric,
 	pgTable,
 	text,
 	timestamp,
@@ -207,6 +210,19 @@ export const assistants = pgTable(
 		handoffHours: integer()
 			.notNull()
 			.default(defaultAssistantSettings.handoffHours),
+		/** Booking rules (spec 005, FR-1). */
+		bookingEnabled: boolean()
+			.notNull()
+			.default(defaultAssistantSettings.booking.enabled),
+		bookingCapacity: integer()
+			.notNull()
+			.default(defaultAssistantSettings.booking.capacity),
+		bookingDaysAhead: integer()
+			.notNull()
+			.default(defaultAssistantSettings.booking.daysAhead),
+		bookingNoticeHours: integer()
+			.notNull()
+			.default(defaultAssistantSettings.booking.noticeHours),
 		updatedAt: instant()
 			.notNull()
 			.defaultNow()
@@ -216,6 +232,60 @@ export const assistants = pgTable(
 		check(
 			"assistants_handoff_hours_range",
 			sql`${t.handoffHours} between 1 and 168`,
+		),
+		check(
+			"assistants_booking_ranges",
+			sql`${t.bookingCapacity} between 1 and 50 and ${t.bookingDaysAhead} between 1 and 365 and ${t.bookingNoticeHours} between 0 and 72`,
+		),
+	],
+);
+
+export { bookingActors, bookingStatuses };
+
+/**
+ * One appointment (spec 005). The service is copied at booking time, so
+ * editing the salon's services later leaves existing bookings as they were.
+ */
+export const bookings = pgTable(
+	"bookings",
+	{
+		id: uuid().primaryKey().defaultRandom(),
+		salonId: uuid()
+			.notNull()
+			.references(() => salons.id, { onDelete: "cascade" }),
+		conversationId: uuid().references(() => conversations.id, {
+			onDelete: "set null",
+		}),
+		customerJid: text().notNull(),
+		customerName: text(),
+		serviceName: text().notNull(),
+		durationMinutes: integer().notNull(),
+		priceSar: numeric({ precision: 10, scale: 2, mode: "number" }).notNull(),
+		startsAt: instant().notNull(),
+		endsAt: instant().notNull(),
+		status: text({ enum: bookingStatuses }).notNull().default("confirmed"),
+		cancelledBy: text({ enum: bookingActors }),
+		createdAt: instant().notNull().defaultNow(),
+		updatedAt: instant()
+			.notNull()
+			.defaultNow()
+			.$onUpdate(() => new Date()),
+	},
+	(t) => [
+		index("bookings_salon_starts").on(t.salonId, t.startsAt),
+		index("bookings_salon_customer_starts").on(
+			t.salonId,
+			t.customerJid,
+			t.startsAt,
+		),
+		check("bookings_ends_after_start", sql`${t.endsAt} > ${t.startsAt}`),
+		check(
+			"bookings_status_valid",
+			sql`${t.status} in ('confirmed', 'cancelled')`,
+		),
+		check(
+			"bookings_cancelled_by",
+			sql`(${t.status} = 'cancelled') = (${t.cancelledBy} is not null) and coalesce(${t.cancelledBy} in ('customer', 'salon'), true)`,
 		),
 	],
 );
@@ -258,3 +328,4 @@ export type Session = typeof sessions.$inferSelect;
 export type Conversation = typeof conversations.$inferSelect;
 export type Message = typeof messages.$inferSelect;
 export type Assistant = typeof assistants.$inferSelect;
+export type BookingRow = typeof bookings.$inferSelect;

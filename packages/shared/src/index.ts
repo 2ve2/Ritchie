@@ -1,6 +1,8 @@
 export {
 	type AssistantSettings,
 	assistantSettingsSchema,
+	type BookingSettings,
+	bookingSettingsSchema,
 	defaultAssistantSettings,
 	hoursSchema,
 	type Service,
@@ -16,6 +18,16 @@ export {
 	usernameSchema,
 	userRoles,
 } from "./auth.ts";
+export {
+	BOOKING_STEP_MINUTES,
+	type BookingAction,
+	type BookingActor,
+	type BookingStatus,
+	bookingActions,
+	bookingActors,
+	bookingStatuses,
+	MAX_UPCOMING_BOOKINGS,
+} from "./bookings.ts";
 export {
 	type ConversationDto,
 	type ConversationState,
@@ -46,11 +58,15 @@ export {
 	updateSalonSchema,
 } from "./salons.ts";
 export {
+	addDays,
 	dateOnlySchema,
 	endOfDayInPlatformZone,
 	PLATFORM_TIME_ZONE,
+	platformInstant,
 	startOfMonthInPlatformZone,
 	toPlatformDate,
+	toPlatformTime,
+	weekdayIndex,
 } from "./time.ts";
 export {
 	type WhatsAppEvent,

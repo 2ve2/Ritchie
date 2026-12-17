@@ -14,7 +14,15 @@ const db = await openTestDb();
 const settings: AssistantSettings = {
 	...defaultAssistantSettings,
 	enabled: true,
-	services: [{ name: "قص", priceSar: 80, durationMinutes: null, note: "" }],
+	services: [
+		{
+			name: "قص",
+			priceSar: 80,
+			durationMinutes: null,
+			maxAtOnce: null,
+			note: "",
+		},
+	],
 	hours: { sat: { open: "10:00", close: "22:00" } },
 	address: "جدة",
 };
