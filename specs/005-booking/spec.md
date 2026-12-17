@@ -1,7 +1,7 @@
 # 005 — Booking
 
-- **Status:** In review
-- **Owner approval:** pending
+- **Status:** Approved
+- **Owner approval:** 2026-12-17 (PR #61)
 - **Depends on:** 004
 
 ## Problem
@@ -86,3 +86,4 @@ None.
 - 2026-12-17 — Days ahead and minimum notice are salon settings, default 30 days and 2 hours.
 - 2026-12-17 — No Google Calendar now; later spec.
 - 2026-12-16 — Bookings per salon on the platform owner's list (from 004).
+- 2026-12-17 — Start times every 15 minutes, at most 3 upcoming bookings per customer, and a fixed Arabic message when the salon cancels (approved in PR #61).
