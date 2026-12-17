@@ -8,6 +8,9 @@ import {
 import type { HandoffReason, SalonEvent, WhatsAppState } from "@ritchie/shared";
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { isSalonActive } from "../auth/session.ts";
+import { bookingNotice } from "../booking/messages.ts";
+import type { BookingProvider } from "../booking/provider.ts";
+import { bookingTools } from "../booking/tools.ts";
 import type { StoredMessageEvent } from "../whatsapp/manager.ts";
 import type { GenerateReply } from "./gemini.ts";
 import { buildSystemPrompt, toTurns } from "./prompt.ts";
@@ -36,6 +39,8 @@ export type ResponderDeps = {
 	historySize?: number;
 	/** Tells open dashboards about replies and handoffs (spec 004, FR-8, FR-9). */
 	events?: { publish(salonId: string, event: SalonEvent): void };
+	/** Where bookings live (spec 005). Without it the assistant hands booking off. */
+	bookings?: BookingProvider | undefined;
 };
 
 /**
@@ -56,6 +61,7 @@ export class Responder {
 	readonly #maxAgeMs: number;
 	readonly #historySize: number;
 	readonly #events: NonNullable<ResponderDeps["events"]>;
+	readonly #bookings: BookingProvider | undefined;
 	readonly #timers = new Map<string, ReturnType<typeof setTimeout>>();
 	readonly #running = new Map<string, Promise<void>>();
 	readonly #again = new Set<string>();
@@ -69,8 +75,10 @@ export class Responder {
 		maxAgeMs = 24 * HOUR,
 		historySize = 20,
 		events = { publish: () => {} },
+		bookings,
 	}: ResponderDeps) {
 		this.#events = events;
+		this.#bookings = bookings;
 		this.#db = db;
 		this.#whatsapp = whatsapp;
 		this.#generate = generate;
@@ -214,10 +222,42 @@ export class Responder {
 		const turns = toTurns(
 			history.map((m) => ({ author: m.author, body: m.body ?? "" })),
 		);
-		const reply = await generate({
-			system: buildSystemPrompt({ salonName: row.salon.name, settings, now }),
+		const { customerJid, customerName } = row.conversation;
+
+		// The assistant books itself only when the platform owner allowed it and
+		// the salon turned it on (spec 005, FR-8); otherwise it hands off.
+		const provider =
+			row.salon.featureBooking && settings.booking.enabled
+				? this.#bookings
+				: undefined;
+		const upcoming = provider
+			? await provider.upcoming(salonId, customerJid)
+			: [];
+		const tools =
+			provider &&
+			bookingTools({
+				provider,
+				salonId,
+				customer: { jid: customerJid, name: customerName, conversationId },
+				upcoming,
+			});
+		const generated = await generate({
+			system: buildSystemPrompt({
+				salonName: row.salon.name,
+				settings,
+				now,
+				booking: provider && { upcoming },
+			}),
 			turns,
+			...(tools && { tools }),
 		});
+		// A booking changed but Gemini failed to write the reply: the customer
+		// is still told, in fixed words (spec 005, NFR-4).
+		const reply =
+			generated ??
+			(tools && tools.done.length > 0
+				? { text: bookingNotice(tools.done), handoff: null }
+				: null);
 		if (!reply) return;
 
 		// The salon may have stepped in while Gemini was writing.
@@ -228,7 +268,6 @@ export class Responder {
 			.limit(1);
 		if (isPaused(latest?.pausedUntil ?? null, this.#now())) return;
 
-		const { customerJid, customerName } = row.conversation;
 		if (reply.handoff) {
 			// Marked before sending, so the salon is told even if the send fails.
 			await this.#handOff(
