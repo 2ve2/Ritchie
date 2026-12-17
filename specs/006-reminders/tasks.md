@@ -8,7 +8,7 @@ Each task is one GitHub Issue and one PR, merged before the next starts.
 - **Branch:** `feat/006-reminder-scheduler`
 - **Covers:** FR-1 (data, API), FR-2 to FR-8, NFR-1 to NFR-3, AC-1 to AC-6 (logic)
 
-Migration `0008_reminders`, settings in the shared schema and API, `reminded` on bookings, `/me` permission, the `Reminders` scheduler wired to the calendar and settings, the fixed message.
+Migration `0008_reminders`, settings in the shared schema and API, `reminder` on bookings, `/me` permission, the `Reminders` scheduler wired to the calendar and settings, the fixed message.
 
 ## T2 — Reminder settings and marks
 

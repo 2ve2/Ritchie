@@ -6,6 +6,7 @@ import {
 	handoffReasons,
 	messageAuthors,
 	messageKinds,
+	reminderStates,
 	userRoles,
 } from "@ritchie/shared";
 import { relations, sql } from "drizzle-orm";
@@ -223,6 +224,13 @@ export const assistants = pgTable(
 		bookingNoticeHours: integer()
 			.notNull()
 			.default(defaultAssistantSettings.booking.noticeHours),
+		/** One reminder before each booking (spec 006, FR-1). */
+		remindersEnabled: boolean()
+			.notNull()
+			.default(defaultAssistantSettings.reminders.enabled),
+		remindersHoursBefore: integer()
+			.notNull()
+			.default(defaultAssistantSettings.reminders.hoursBefore),
 		updatedAt: instant()
 			.notNull()
 			.defaultNow()
@@ -237,10 +245,14 @@ export const assistants = pgTable(
 			"assistants_booking_ranges",
 			sql`${t.bookingCapacity} between 1 and 50 and ${t.bookingDaysAhead} between 1 and 365 and ${t.bookingNoticeHours} between 0 and 72`,
 		),
+		check(
+			"assistants_reminders_hours_range",
+			sql`${t.remindersHoursBefore} between 1 and 72`,
+		),
 	],
 );
 
-export { bookingActors, bookingStatuses };
+export { bookingActors, bookingStatuses, reminderStates };
 
 /**
  * One appointment (spec 005). The service is copied at booking time, so
@@ -265,6 +277,10 @@ export const bookings = pgTable(
 		endsAt: instant().notNull(),
 		status: text({ enum: bookingStatuses }).notNull().default("confirmed"),
 		cancelledBy: text({ enum: bookingActors }),
+		/** The reminder for the current start time (spec 006); null until due. */
+		reminder: text({ enum: reminderStates }),
+		/** When the customer last moved it; a later reminder time is skipped (spec 006, FR-3). */
+		movedAt: instant(),
 		createdAt: instant().notNull().defaultNow(),
 		updatedAt: instant()
 			.notNull()
@@ -286,6 +302,10 @@ export const bookings = pgTable(
 		check(
 			"bookings_cancelled_by",
 			sql`(${t.status} = 'cancelled') = (${t.cancelledBy} is not null) and coalesce(${t.cancelledBy} in ('customer', 'salon'), true)`,
+		),
+		check(
+			"bookings_reminder_valid",
+			sql`coalesce(${t.reminder} in ('sent', 'failed'), true)`,
 		),
 	],
 );

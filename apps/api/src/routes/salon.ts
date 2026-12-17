@@ -10,6 +10,7 @@ import {
 } from "../assistant/settings.ts";
 import { type AuthEnv, requireAuth } from "../auth/middleware.ts";
 import type { BookingProvider } from "../booking/provider.ts";
+import type { ReminderPort } from "../booking/reminders.ts";
 import { bookingsToday } from "../booking/stats.ts";
 import type { SalonEvents } from "../events.ts";
 import { jsonBody } from "../validate.ts";
@@ -28,6 +29,7 @@ export function salonRoutes({
 	assistantAvailable,
 	events,
 	bookings,
+	reminders,
 }: {
 	db: Db;
 	now: () => Date;
@@ -38,6 +40,8 @@ export function salonRoutes({
 	assistantAvailable: boolean;
 	/** Where bookings live (spec 005). */
 	bookings: BookingProvider;
+	/** Replans reminders when their settings change (spec 006, FR-4). */
+	reminders: ReminderPort;
 }) {
 	return new Hono<AuthEnv>()
 		.use(requireAuth(db, now, "salon"))
@@ -62,7 +66,9 @@ export function salonRoutes({
 		})
 		.put("/assistant", jsonBody(assistantSettingsSchema), async (c) => {
 			const assistant = c.req.valid("json");
-			await saveAssistantSettings(db, salonIdOf(c.get("auth")), assistant);
+			const salonId = salonIdOf(c.get("auth"));
+			await saveAssistantSettings(db, salonId, assistant);
+			reminders.salonChanged(salonId);
 			return c.json({ assistant }, 200);
 		})
 		.route("/conversations", conversationRoutes({ db, now, events }))

@@ -116,6 +116,36 @@ describe.skipIf(!db)("assistant routes", () => {
 		).toBe(400);
 	});
 
+	test("reminder settings are saved and checked, and pending reminders are replanned (spec 006, FR-1, FR-4)", async () => {
+		const changed: string[] = [];
+		const app = createApp({
+			db,
+			reminders: { salonChanged: (id) => changed.push(id) },
+		});
+		const { salon, username, password } = await seedSalon(db);
+		const cookie = await login(app, username, password);
+		const withReminders: AssistantSettings = {
+			...settings,
+			reminders: { enabled: true, hoursBefore: 3 },
+		};
+		expect((await put(app, cookie, withReminders)).status).toBe(200);
+		expect(changed).toEqual([salon.id]);
+		const after = await app.request("/api/salon/assistant", {
+			headers: { cookie },
+		});
+		expect(((await after.json()) as { assistant: unknown }).assistant).toEqual(
+			withReminders,
+		);
+		for (const hoursBefore of [0, 73]) {
+			const res = await put(app, cookie, {
+				...withReminders,
+				reminders: { enabled: true, hoursBefore },
+			});
+			expect(res.status).toBe(400);
+		}
+		expect(changed).toHaveLength(1);
+	});
+
 	test("invalid settings are rejected and nothing is saved", async () => {
 		const app = createApp({ db });
 		const { username, password } = await seedSalon(db);

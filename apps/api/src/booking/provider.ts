@@ -4,7 +4,11 @@
  * implementation; an outside booking system can be a second.
  */
 
-import type { BookingActor, BookingStatus } from "@ritchie/shared";
+import type {
+	BookingActor,
+	BookingStatus,
+	ReminderState,
+} from "@ritchie/shared";
 
 export type Booking = {
 	id: string;
@@ -18,6 +22,8 @@ export type Booking = {
 	endsAt: Date;
 	status: BookingStatus;
 	cancelledBy: BookingActor | null;
+	/** The reminder for the current start time (spec 006). */
+	reminder: ReminderState | null;
 	createdAt: Date;
 };
 

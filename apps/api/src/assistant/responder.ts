@@ -14,11 +14,7 @@ import { bookingTools } from "../booking/tools.ts";
 import type { StoredMessageEvent } from "../whatsapp/manager.ts";
 import type { GenerateReply } from "./gemini.ts";
 import { buildSystemPrompt, toTurns } from "./prompt.ts";
-import {
-	answeredThisMonth,
-	getAssistantSettings,
-	monthlyUsage,
-} from "./settings.ts";
+import { getAssistantSettings, withinMonthlyLimits } from "./settings.ts";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -217,7 +213,8 @@ export class Responder {
 		if (last?.author !== "customer") return;
 		if (now.getTime() - last.sentAt.getTime() > this.#maxAgeMs) return;
 
-		if (!(await this.#withinLimits(row.salon, conversationId, now))) return;
+		if (!(await withinMonthlyLimits(this.#db, row.salon, conversationId, now)))
+			return;
 
 		const turns = toTurns(
 			history.map((m) => ({ author: m.author, body: m.body ?? "" })),
@@ -317,26 +314,6 @@ export class Responder {
 				.insert(handoffs)
 				.values({ salonId, conversationId, reason, createdAt: now });
 		});
-	}
-
-	/** Monthly limits (FR-10, FR-11, FR-12). A customer already answered this month adds no conversation. */
-	async #withinLimits(
-		salon: typeof salons.$inferSelect,
-		conversationId: string,
-		now: Date,
-	): Promise<boolean> {
-		const messageLimit = salon.monthlyMessageLimit;
-		const conversationLimit = salon.monthlyConversationLimit;
-		if (messageLimit === null && conversationLimit === null) return true;
-		const usage = await monthlyUsage(this.#db, salon.id, now);
-		if (messageLimit !== null && usage.messages >= messageLimit) return false;
-		if (
-			conversationLimit !== null &&
-			usage.conversations >= conversationLimit
-		) {
-			return answeredThisMonth(this.#db, conversationId, now);
-		}
-		return true;
 	}
 }
 

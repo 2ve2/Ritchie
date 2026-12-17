@@ -127,5 +127,6 @@ export function toDto(booking: Booking): BookingDto {
 		endsAt: booking.endsAt.toISOString(),
 		status: booking.status,
 		cancelledBy: booking.cancelledBy,
+		reminder: booking.reminder,
 	};
 }

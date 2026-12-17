@@ -19,13 +19,14 @@ due = starts_at − hours_before
 schedule(booking) if: confirmed, reminder not sent for this start time,
                       booking made/moved before due (FR-3), starts_at > now
 timer delay = due − now, chained in steps ≤ 24 days (setTimeout limit)
-due already past at startup: send if starts_at − now ≥ 1 h (FR-7), else skip
+due already past: send at the earliest moment if starts_at − then ≥ 1 h (FR-7), else skip
+earliest moment at startup = now + 60 s, so WhatsApp can reconnect first
 ```
 
 - Booking event (booked, moved, cancelled): re-read that booking with its salon's reminder settings and reschedule or drop its timer.
 - Settings save: re-read the salon's upcoming confirmed bookings and reschedule them all.
-- Timer fires: one `update bookings set reminded_at = now where id = … and status = 'confirmed' and starts_at = <scheduled start> and reminded_at is null returning …`, joined with the salon's permissions, active state, and reminder settings. No row: nothing to send. Row: send; if WhatsApp is not connected or the send fails, the claim stays (FR-8, NFR-2), and the failure is logged without customer details.
-- `move` clears `reminded_at` and sets `moved_at`, so the new time gets its own reminder (FR-4). FR-3 compares the due time with `coalesce(moved_at, created_at)`.
+- Timer fires: re-read the booking with its salon's permissions, active state, and reminder settings. No row: nothing to send. Then claim it: `update bookings set reminder = 'sent' | 'failed' where id = … and status = 'confirmed' and starts_at = <scheduled start> and reminder is null`. Only the run that claims it sends (NFR-2). `failed` when WhatsApp is not connected or the monthly message limit is reached (FR-8); a send that throws turns `sent` into `failed`. Failures are logged without customer details.
+- `move` clears `reminder` and sets `moved_at`, so the new time gets its own reminder (FR-4). FR-3 compares the due time with `coalesce(moved_at, created_at)`.
 
 ## Data
 
@@ -34,11 +35,11 @@ Migration `0008_reminders`:
 ```text
 assistants + reminders_enabled       bool default false
            + reminders_hours_before  int default 24  check 1..72
-bookings   + reminded_at  timestamptz null
-           + moved_at     timestamptz null
+bookings   + reminder  text null   sent | failed, for the current start time
+           + moved_at  timestamptz null
 ```
 
-Shared: `remindersSettingsSchema {enabled, hoursBefore}` inside `assistantSettingsSchema.reminders`; `BookingDto.reminded: boolean`; `/api/auth/me` salon gains `reminders`.
+Shared: `remindersSettingsSchema {enabled, hoursBefore}` inside `assistantSettingsSchema.reminders`; `BookingDto.reminder: "sent" | "failed" | null`; `/api/auth/me` salon gains `reminders`.
 
 ## Message
 
@@ -51,7 +52,7 @@ Shared: `remindersSettingsSchema {enabled, hoursBefore}` inside `assistantSettin
 ## Web
 
 - Assistant page: a "التذكير" card under the booking card, shown with the reminders permission: switch and "hours before" field. A note when booking is off.
-- Bookings page: a small "تم التذكير" mark on reminded rows.
+- Bookings page: a small "تم التذكير" mark on reminded rows, and "لم يُرسل التذكير" on failed ones.
 - Design pass at 390, 700, and 1280 px.
 
 ## Risks
@@ -62,5 +63,5 @@ Shared: `remindersSettingsSchema {enabled, hoursBefore}` inside `assistantSettin
 ## Testing
 
 - Scheduler with a fake clock and fake timers: due time, late booking skipped, cancel drops, move reschedules and re-reminds, settings change reschedules, startup catch-up with the one-hour rule, claim makes a second fire a no-op, disconnected WhatsApp does not send.
-- Settings round trip; permission hides the settings; `reminded` on the bookings list.
+- Settings round trip; permission hides the settings; `reminder` on the bookings list.
 - Real check: AC-7 with a test number and hours before set low.

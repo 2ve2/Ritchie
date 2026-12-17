@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { platformInstant } from "@ritchie/shared";
-import { bookingNotice, bookingWhen } from "./messages.ts";
+import { bookingNotice, bookingWhen, reminderMessage } from "./messages.ts";
 import type { Booking } from "./provider.ts";
 
 const booking = (time: string, date = "2026-12-19"): Booking => ({
@@ -15,6 +15,7 @@ const booking = (time: string, date = "2026-12-19"): Booking => ({
 	endsAt: platformInstant(date, time),
 	status: "confirmed",
 	cancelledBy: null,
+	reminder: null,
 	createdAt: new Date(),
 });
 
@@ -45,5 +46,13 @@ describe("bookingNotice", () => {
 		expect(
 			bookingNotice([{ action: "moved", booking: booking("18:00") }]),
 		).toBe("تم تغيير موعدك، وصار: قص، السبت 19 ديسمبر، الساعة 6:00 م.");
+	});
+});
+
+describe("reminderMessage", () => {
+	test("names the salon, service, weekday, date, and time, and how to change it (spec 006, FR-5)", () => {
+		expect(reminderMessage("صالون لمسة", booking("16:00", "2026-12-17"))).toBe(
+			"تذكير بموعدك في صالون لمسة: قص، الخميس 17 ديسمبر، الساعة 4:00 م. للتغيير أو الإلغاء راسلنا هنا.",
+		);
 	});
 });

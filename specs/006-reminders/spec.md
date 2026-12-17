@@ -25,7 +25,7 @@ Customers book on WhatsApp days ahead and some forget. A missed appointment is a
 ## Users and scenarios
 
 - **Salon owner, setup:** the platform owner has given the salon both the booking and the reminders permissions (001). On the Assistant page the salon owner turns reminders on and sets how many hours before the appointment (default 24).
-- **Customer is reminded:** Noura booked a haircut for Thursday 4:00 PM on Monday. On Wednesday at 4:00 PM she gets: «تذكير بموعدك في صالون لمسة: قص، الخميس 18 ديسمبر، الساعة 4:00 م. للتغيير أو الإلغاء راسلنا هنا.»
+- **Customer is reminded:** Noura booked a haircut for Thursday 4:00 PM on Monday. On Wednesday at 4:00 PM she gets: «تذكير بموعدك في صالون لمسة: قص، الخميس 17 ديسمبر، الساعة 4:00 م. للتغيير أو الإلغاء راسلنا هنا.»
 - **Customer replies to the reminder:** "أبي أأجله لبكرة". The assistant moves it as in 005; the moved booking gets its own reminder.
 - **Late booking:** Sara books today at 1:00 PM for 5:00 PM, inside the 24 hours. She just got the confirmation, so no reminder is sent.
 - **Salon owner:** the Bookings page marks each booking whose reminder was sent.

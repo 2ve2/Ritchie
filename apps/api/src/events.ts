@@ -8,8 +8,16 @@ export type { SalonEvent };
  */
 export class SalonEvents {
 	readonly #listeners = new Map<string, Set<(event: SalonEvent) => void>>();
+	readonly #everyone = new Set<(salonId: string, event: SalonEvent) => void>();
 
 	publish(salonId: string, event: SalonEvent): void {
+		for (const listener of this.#everyone) {
+			try {
+				listener(salonId, event);
+			} catch {
+				// A broken listener must not stop the others.
+			}
+		}
 		for (const listener of this.#listeners.get(salonId) ?? []) {
 			try {
 				listener(event);
@@ -26,6 +34,14 @@ export class SalonEvents {
 		return () => {
 			set.delete(listener);
 			if (set.size === 0) this.#listeners.delete(salonId);
+		};
+	}
+
+	/** Every salon's events, for server parts such as reminders (spec 006). */
+	subscribeAll(listener: (salonId: string, event: SalonEvent) => void) {
+		this.#everyone.add(listener);
+		return () => {
+			this.#everyone.delete(listener);
 		};
 	}
 }

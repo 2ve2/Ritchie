@@ -5,6 +5,8 @@ export {
 	bookingSettingsSchema,
 	defaultAssistantSettings,
 	hoursSchema,
+	type RemindersSettings,
+	remindersSettingsSchema,
 	type Service,
 	serviceSchema,
 	type Usage,
@@ -28,6 +30,8 @@ export {
 	bookingActors,
 	bookingStatuses,
 	MAX_UPCOMING_BOOKINGS,
+	type ReminderState,
+	reminderStates,
 } from "./bookings.ts";
 export {
 	type ConversationDto,

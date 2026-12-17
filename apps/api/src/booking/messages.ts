@@ -1,6 +1,7 @@
 /**
  * Fixed Arabic messages about a booking, for when Gemini cannot write the
- * reply (spec 005, NFR-4) and for the salon's cancellation (FR-10).
+ * reply (spec 005, NFR-4), for the salon's cancellation (FR-10), and for
+ * reminders (spec 006, FR-5).
  */
 
 import {
@@ -67,4 +68,12 @@ export function bookingNotice(
 /** Sent when the salon owner cancels a booking (FR-10). */
 export function salonCancelNotice(booking: Booking): string {
 	return `نعتذر منك، تم إلغاء موعدك: ${booking.serviceName}، ${bookingWhen(booking.startsAt)}. لحجز وقت آخر راسلنا هنا.`;
+}
+
+/** Sent once before each booking (spec 006, FR-5). */
+export function reminderMessage(
+	salonName: string,
+	booking: Pick<Booking, "serviceName" | "startsAt">,
+): string {
+	return `تذكير بموعدك في ${salonName}: ${booking.serviceName}، ${bookingWhen(booking.startsAt)}. للتغيير أو الإلغاء راسلنا هنا.`;
 }

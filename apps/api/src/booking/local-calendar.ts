@@ -119,6 +119,7 @@ export class LocalCalendar implements BookingProvider {
 					priceSar: service.priceSar,
 					startsAt: start,
 					endsAt: end,
+					createdAt: now,
 				})
 				.returning();
 			return row ? ok(toBooking(row)) : fail("not_found");
@@ -161,7 +162,8 @@ export class LocalCalendar implements BookingProvider {
 
 			const [row] = await tx
 				.update(bookings)
-				.set({ startsAt: start, endsAt: end })
+				// The new time gets its own reminder (spec 006, FR-4).
+				.set({ startsAt: start, endsAt: end, movedAt: now, reminder: null })
 				.where(eq(bookings.id, bookingId))
 				.returning();
 			return row ? ok(toBooking(row)) : fail("not_found");
@@ -317,6 +319,11 @@ function endOf(start: Date, minutes: number): Date {
 }
 
 function toBooking(row: BookingRow): Booking {
-	const { salonId: _salon, updatedAt: _updated, ...booking } = row;
+	const {
+		salonId: _salon,
+		updatedAt: _updated,
+		movedAt: _moved,
+		...booking
+	} = row;
 	return booking;
 }

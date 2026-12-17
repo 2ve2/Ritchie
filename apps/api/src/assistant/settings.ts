@@ -32,6 +32,10 @@ export async function getAssistantSettings(
 			daysAhead: row.bookingDaysAhead,
 			noticeHours: row.bookingNoticeHours,
 		},
+		reminders: {
+			enabled: row.remindersEnabled,
+			hoursBefore: row.remindersHoursBefore,
+		},
 	};
 }
 
@@ -41,13 +45,15 @@ export async function saveAssistantSettings(
 	salonId: string,
 	settings: AssistantSettings,
 ): Promise<void> {
-	const { booking, ...rest } = settings;
+	const { booking, reminders, ...rest } = settings;
 	const row = {
 		...rest,
 		bookingEnabled: booking.enabled,
 		bookingCapacity: booking.capacity,
 		bookingDaysAhead: booking.daysAhead,
 		bookingNoticeHours: booking.noticeHours,
+		remindersEnabled: reminders.enabled,
+		remindersHoursBefore: reminders.hoursBefore,
 	};
 	await db
 		.insert(assistants)
@@ -114,4 +120,31 @@ export async function answeredThisMonth(
 		)
 		.limit(1);
 	return row !== undefined;
+}
+
+/**
+ * Whether the salon may send one more assistant message this month (spec 003,
+ * FR-10 to FR-12). A customer already answered this month adds no conversation.
+ */
+export async function withinMonthlyLimits(
+	db: Db,
+	salon: {
+		id: string;
+		monthlyMessageLimit: number | null;
+		monthlyConversationLimit: number | null;
+	},
+	conversationId: string | null,
+	now: Date,
+): Promise<boolean> {
+	const messageLimit = salon.monthlyMessageLimit;
+	const conversationLimit = salon.monthlyConversationLimit;
+	if (messageLimit === null && conversationLimit === null) return true;
+	const usage = await monthlyUsage(db, salon.id, now);
+	if (messageLimit !== null && usage.messages >= messageLimit) return false;
+	if (conversationLimit !== null && usage.conversations >= conversationLimit) {
+		return (
+			conversationId !== null && answeredThisMonth(db, conversationId, now)
+		);
+	}
+	return true;
 }

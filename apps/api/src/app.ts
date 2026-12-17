@@ -6,6 +6,7 @@ import { logger } from "hono/logger";
 import { LoginLimiter } from "./auth/login-limiter.ts";
 import { LocalCalendar } from "./booking/local-calendar.ts";
 import type { BookingProvider } from "./booking/provider.ts";
+import { noReminders, type ReminderPort } from "./booking/reminders.ts";
 import { SalonEvents } from "./events.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { healthRoutes } from "./routes/health.ts";
@@ -30,6 +31,8 @@ export type AppDeps = {
 	events?: SalonEvents;
 	/** Where bookings live. Defaults to Ritchie's own calendar (spec 005). */
 	bookings?: BookingProvider;
+	/** The reminder scheduler (spec 006); absent in tests that do not need it. */
+	reminders?: ReminderPort;
 	/** Whether a Gemini key is configured, so the assistant can reply. */
 	assistantAvailable?: boolean;
 	/** Log one line per request. Off in tests. */
@@ -50,6 +53,7 @@ export function createApp({
 	assistantAvailable = false,
 	events = new SalonEvents(),
 	bookings = new LocalCalendar(db, { events, now }),
+	reminders = noReminders,
 	logRequests = false,
 	webDistDir,
 }: AppDeps) {
@@ -71,10 +75,18 @@ export function createApp({
 	return app
 		.route("/api", healthRoutes({ checkDatabase, readyTimeoutMs }))
 		.route("/api/auth", authRoutes({ db, now, limiter, secureCookies }))
-		.route("/api/owner", ownerRoutes({ db, now, whatsapp }))
+		.route("/api/owner", ownerRoutes({ db, now, whatsapp, reminders }))
 		.route(
 			"/api/salon",
-			salonRoutes({ db, now, whatsapp, assistantAvailable, events, bookings }),
+			salonRoutes({
+				db,
+				now,
+				whatsapp,
+				assistantAvailable,
+				events,
+				bookings,
+				reminders,
+			}),
 		);
 }
 
