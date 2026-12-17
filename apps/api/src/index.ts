@@ -3,6 +3,7 @@ import { closeDb, createDb } from "@ritchie/db";
 import { createApp } from "./app.ts";
 import { createGemini } from "./assistant/gemini.ts";
 import { Responder } from "./assistant/responder.ts";
+import { LocalCalendar } from "./booking/local-calendar.ts";
 import { loadEnv } from "./env.ts";
 import { SalonEvents } from "./events.ts";
 import { WhatsAppManager } from "./whatsapp/manager.ts";
@@ -16,6 +17,8 @@ const db = createDb({
 // message (spec 003). Created in this order because each needs the other.
 // Open dashboards hear about stored messages, replies, and handoffs (spec 004).
 const events = new SalonEvents();
+// Bookings live in Ritchie's own calendar (spec 005, NFR-1).
+const bookings = new LocalCalendar(db, { events });
 let responder: Responder | undefined;
 const whatsapp = new WhatsAppManager({
 	db,
@@ -32,6 +35,7 @@ responder = new Responder({
 	db,
 	whatsapp,
 	events,
+	bookings,
 	generate: env.GEMINI_API_KEY
 		? createGemini({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL })
 		: null,

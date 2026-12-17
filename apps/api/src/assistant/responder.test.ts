@@ -8,10 +8,12 @@ import {
 	type WhatsAppStatus,
 } from "@ritchie/shared";
 import { eq } from "drizzle-orm";
+import { LocalCalendar } from "../booking/local-calendar.ts";
+import type { BookingProvider } from "../booking/provider.ts";
 import { seedSalon } from "../testing.ts";
 import type { InboundKind } from "../whatsapp/inbound.ts";
 import { saveMessage } from "../whatsapp/save-inbound.ts";
-import type { GenerateReply, Reply, Turn } from "./gemini.ts";
+import type { GenerateReply, Reply, Tools, Turn } from "./gemini.ts";
 import { Responder } from "./responder.ts";
 import { saveAssistantSettings } from "./settings.ts";
 
@@ -39,7 +41,7 @@ describe.skipIf(!db)("Responder", () => {
 	let clock: Date;
 	let status: WhatsAppStatus;
 	let sent: { jid: string; text: string }[];
-	let asked: { system: string; turns: Turn[] }[];
+	let asked: { system: string; turns: Turn[]; tools?: Tools }[];
 	let replyWith: Reply | null;
 	let n: number;
 
@@ -58,9 +60,13 @@ describe.skipIf(!db)("Responder", () => {
 		return replyWith;
 	};
 
-	const responder = (gen: GenerateReply | null = generate) =>
+	const responder = (
+		gen: GenerateReply | null = generate,
+		bookings?: BookingProvider,
+	) =>
 		new Responder({
 			db,
+			bookings,
 			generate: gen,
 			now: () => clock,
 			quietMs: 15,
@@ -424,5 +430,153 @@ describe.skipIf(!db)("Responder", () => {
 			],
 			[salon.id, { type: "conversation", conversationId: id }],
 		]);
+	});
+
+	describe("booking (spec 005)", () => {
+		// The test clock is Wednesday 2027-03-10, 15:00 in Riyadh.
+		const bookable: AssistantSettings = {
+			...settings,
+			services: [
+				{
+					name: "قص",
+					priceSar: 80,
+					durationMinutes: 45,
+					maxAtOnce: null,
+					note: "",
+				},
+			],
+			hours: { thu: { open: "16:00", close: "22:00" } },
+			booking: { enabled: true, capacity: 1, daysAhead: 30, noticeHours: 2 },
+		};
+		let salonCount = 0;
+		const bookingSalon = async (
+			change: Partial<AssistantSettings> = {},
+			featureBooking = true,
+		) => {
+			const { salon } = await seedSalon(db, {
+				username: `booking${salonCount++}`,
+				subscriptionEndsAt: new Date("2030-01-01T00:00:00Z"),
+			});
+			await db
+				.update(salons)
+				.set({ featureBooking })
+				.where(eq(salons.id, salon.id));
+			await saveAssistantSettings(db, salon.id, { ...bookable, ...change });
+			return salon;
+		};
+		const calendar = () => new LocalCalendar(db, { now: () => clock });
+
+		test("books through the tools, and the next reply knows the booking (FR-4, FR-6)", async () => {
+			const salon = await bookingSalon();
+			const bookings = calendar();
+			const results: unknown[] = [];
+			const r = responder(async (request) => {
+				asked.push(request);
+				if (asked.length === 1 && request.tools) {
+					results.push(
+						await request.tools.call("find_free_times", {
+							service: "قص",
+							date: "2027-03-11",
+						}),
+					);
+					results.push(
+						await request.tools.call("book", {
+							service: "قص",
+							date: "2027-03-11",
+							time: "16:00",
+						}),
+					);
+				}
+				return { text: "تم الحجز", handoff: null };
+			}, bookings);
+
+			await message(r, salon.id, "أبي أحجز قص بكرة الساعة ٤");
+			await r.idle();
+			expect(sent).toEqual([{ jid: customer, text: "تم الحجز" }]);
+			expect(asked[0]?.system).toContain("Bookable services: قص.");
+			expect(asked[0]?.system).toContain("Thursday 2027-03-11");
+			expect(results[0]).toMatchObject({ weekday: "Thursday" });
+			expect(JSON.stringify(results[0])).toContain('"times":["16:00","16:15",');
+			expect(results[1]).toMatchObject({
+				booked: {
+					ref: "b1",
+					service: "قص",
+					date: "2027-03-11",
+					start: "16:00",
+					end: "16:45",
+				},
+			});
+
+			const mine = await bookings.upcoming(salon.id, customer);
+			expect(mine).toHaveLength(1);
+			expect(mine[0]?.conversationId).not.toBeNull();
+
+			clock = new Date(clock.getTime() + 60_000);
+			await message(r, salon.id, "شكراً");
+			await r.idle();
+			expect(asked[1]?.system).toContain(
+				"- b1: قص, Thursday 2027-03-11, 16:00–16:45",
+			);
+		});
+
+		test("if Gemini fails after booking, the customer still gets a fixed confirmation (NFR-4)", async () => {
+			const salon = await bookingSalon();
+			const r = responder(async (request) => {
+				await request.tools?.call("book", {
+					service: "قص",
+					date: "2027-03-11",
+					time: "16:00",
+				});
+				return null;
+			}, calendar());
+			await message(r, salon.id, "احجزي لي قص بكرة الساعة ٤");
+			await r.idle();
+			expect(sent).toEqual([
+				{
+					jid: customer,
+					text: "تم حجز موعدك: قص، الخميس 11 مارس، الساعة 4:00 م.",
+				},
+			]);
+		});
+
+		test("if Gemini fails without a booking change, nothing is sent", async () => {
+			const salon = await bookingSalon();
+			const r = responder(async (request) => {
+				await request.tools?.call("find_free_times", {
+					service: "قص",
+					date: "2027-03-11",
+				});
+				return null;
+			}, calendar());
+			await message(r, salon.id, "متى عندكم بكرة؟");
+			await r.idle();
+			expect(sent).toEqual([]);
+		});
+
+		test("without the permission, the switch, or a calendar, booking is handed off (FR-8)", async () => {
+			const cases = [
+				{ salon: await bookingSalon({}, false), bookings: calendar() },
+				{
+					salon: await bookingSalon({
+						booking: { ...bookable.booking, enabled: false },
+					}),
+					bookings: calendar(),
+				},
+				{ salon: await bookingSalon(), bookings: undefined },
+			];
+			for (const [i, { salon, bookings }] of cases.entries()) {
+				const r = responder(generate, bookings);
+				await message(r, salon.id, "أبي أحجز", {
+					jid: `96650000010${i}@s.whatsapp.net`,
+				});
+				await r.idle();
+			}
+			expect(asked).toHaveLength(3);
+			for (const request of asked) {
+				expect(request.tools).toBeUndefined();
+				expect(request.system).toContain("You cannot do that yourself.");
+				expect(request.system).not.toContain("Bookable services");
+			}
+		});
 	});
 });
