@@ -1,7 +1,7 @@
 # 006 — Reminders
 
-- **Status:** In review
-- **Owner approval:** pending
+- **Status:** Approved
+- **Owner approval:** 2026-12-17 (PR #70)
 - **Depends on:** 005
 
 ## Problem
