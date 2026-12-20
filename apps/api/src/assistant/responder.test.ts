@@ -325,7 +325,6 @@ describe.skipIf(!db)("Responder", () => {
 		const r = responder();
 		const id = await message(r, salon.id, "من الصالون", { author: "salon" });
 		await r.idle();
-		await Bun.sleep(20);
 		const [row] = await db
 			.select({ pausedUntil: conversations.pausedUntil })
 			.from(conversations)
@@ -378,7 +377,6 @@ describe.skipIf(!db)("Responder", () => {
 
 		await message(r, salon.id, "هلا، معك نورة", { author: "salon" });
 		await r.idle();
-		await Bun.sleep(20);
 		expect(await stateOf(id)).toEqual({ state: "salon", reason: null });
 	});
 
