@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
-import { closeDb, salons } from "@ritchie/db";
+import { closeDb, conversations, salons } from "@ritchie/db";
 import { openTestDb, resetTestDb } from "@ritchie/db/testing";
 import {
 	type AssistantSettings,
@@ -186,6 +186,35 @@ describe.skipIf(!db)("booking routes", () => {
 
 		expect((await post(`/bookings/${booking.id}/cancel`)).status).toBe(404);
 		expect(sent).toHaveLength(1);
+	});
+
+	test("after the salon cancels, the conversation waits for the salon and the assistant is silent (FR-10, AC-6)", async () => {
+		const { salon, post, book, heard } = await setup({
+			status: "disconnected",
+		});
+		const [conversation] = await db
+			.insert(conversations)
+			.values({ salonId: salon.id, customerJid: ana.jid, lastMessageAt: now })
+			.returning();
+		if (!conversation) throw new Error("no conversation");
+		const booking = await book(ana, "2026-12-19", "16:00");
+
+		expect((await post(`/bookings/${booking.id}/cancel`)).status).toBe(200);
+		const [held] = await db
+			.select()
+			.from(conversations)
+			.where(eq(conversations.id, conversation.id));
+		expect(held).toMatchObject({
+			needsReplySince: now,
+			handoffReason: "booking",
+			pausedUntil: new Date(
+				now.getTime() + defaultAssistantSettings.handoffHours * 3_600_000,
+			),
+		});
+		expect(heard).toContainEqual({
+			type: "conversation",
+			conversationId: conversation.id,
+		});
 	});
 
 	test("with WhatsApp disconnected the booking is still cancelled, and the page is told", async () => {

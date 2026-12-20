@@ -1,12 +1,29 @@
-import { conversations, type Db, handoffs, messages } from "@ritchie/db";
+import {
+	assistants,
+	conversations,
+	type Db,
+	handoffs,
+	messages,
+} from "@ritchie/db";
 import {
 	type ConversationDto,
 	type ConversationSummaryDto,
 	conversationState,
+	defaultAssistantSettings,
 	type MessageDto,
 	startOfMonthInPlatformZone,
 } from "@ritchie/shared";
-import { and, count, desc, eq, gt, gte, inArray, isNotNull } from "drizzle-orm";
+import {
+	and,
+	count,
+	desc,
+	eq,
+	gt,
+	gte,
+	inArray,
+	isNotNull,
+	sql,
+} from "drizzle-orm";
 
 const HOUR = 60 * 60 * 1000;
 const LIST_LIMIT = 200;
@@ -168,6 +185,47 @@ export async function takeOver(
 		.where(ownConversation(salonId, conversationId))
 		.returning({ id: conversations.id });
 	return updated.length > 0;
+}
+
+/** Extends a conversation's pause to `until`, never shortens it. */
+export function pauseAtLeast(until: Date) {
+	return sql`greatest(coalesce(${conversations.pausedUntil}, ${until}), ${until})`;
+}
+
+/**
+ * The salon cancelled this customer's booking: the conversation needs the
+ * salon, and the assistant stays silent for the handoff hours, so it does
+ * not book again on its own (spec 005, FR-10). Returns the conversation, if
+ * the customer has one.
+ */
+export async function holdForSalon(
+	db: Db,
+	salonId: string,
+	customerJid: string,
+	now: Date,
+): Promise<string | null> {
+	const [assistant] = await db
+		.select({ handoffHours: assistants.handoffHours })
+		.from(assistants)
+		.where(eq(assistants.salonId, salonId))
+		.limit(1);
+	const hours =
+		assistant?.handoffHours ?? defaultAssistantSettings.handoffHours;
+	const [held] = await db
+		.update(conversations)
+		.set({
+			pausedUntil: pauseAtLeast(new Date(now.getTime() + hours * HOUR)),
+			needsReplySince: now,
+			handoffReason: "booking",
+		})
+		.where(
+			and(
+				eq(conversations.salonId, salonId),
+				eq(conversations.customerJid, customerJid),
+			),
+		)
+		.returning({ id: conversations.id });
+	return held?.id ?? null;
 }
 
 /** The salon gives the conversation back: the assistant answers again (FR-4). */

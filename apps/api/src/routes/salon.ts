@@ -72,7 +72,7 @@ export function salonRoutes({
 			return c.json({ assistant }, 200);
 		})
 		.route("/conversations", conversationRoutes({ db, now, events }))
-		.route("/bookings", bookingRoutes({ now, bookings, whatsapp, events }))
+		.route("/bookings", bookingRoutes({ db, now, bookings, whatsapp, events }))
 		.get("/events", (c) => {
 			// Conversation changes and handoffs pushed while the dashboard is
 			// open (spec 004, FR-8). No database query on a timer (NFR-1).

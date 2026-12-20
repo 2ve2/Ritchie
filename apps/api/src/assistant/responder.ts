@@ -6,12 +6,13 @@ import {
 	salons,
 } from "@ritchie/db";
 import type { HandoffReason, SalonEvent, WhatsAppState } from "@ritchie/shared";
-import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { isSalonActive } from "../auth/session.ts";
 import { bookingNotice } from "../booking/messages.ts";
 import type { BookingProvider } from "../booking/provider.ts";
 import { bookingTools } from "../booking/tools.ts";
 import type { StoredMessageEvent } from "../whatsapp/manager.ts";
+import { pauseAtLeast } from "./conversations.ts";
 import type { GenerateReply } from "./gemini.ts";
 import {
 	buildSystemPrompt,
@@ -322,11 +323,6 @@ export class Responder {
 				.values({ salonId, conversationId, reason, createdAt: now });
 		});
 	}
-}
-
-/** Extends a pause to `until`, never shortens it. */
-function pauseAtLeast(until: Date) {
-	return sql`greatest(coalesce(${conversations.pausedUntil}, ${until}), ${until})`;
 }
 
 function isPaused(pausedUntil: Date | null, now: Date): boolean {
