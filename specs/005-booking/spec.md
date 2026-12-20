@@ -1,6 +1,6 @@
 # 005 — Booking
 
-- **Status:** Approved
+- **Status:** Done
 - **Owner approval:** 2026-12-17 (PR #61)
 - **Depends on:** 004
 
