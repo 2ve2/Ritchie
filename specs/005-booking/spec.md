@@ -48,7 +48,7 @@ Customers ask the assistant for appointments every day, and today it can only ha
 - **FR-7 Booking limit per customer.** A customer can hold at most 3 upcoming bookings at one salon. Beyond that the assistant hands off with reason "booking".
 - **FR-8 Handoff stays.** When booking is off, the salon lacks the permission, or the service has no duration, the assistant hands off with reason "booking" (004 FR-1). The other handoff reasons are unchanged.
 - **FR-9 Bookings page.** The salon owner sees upcoming bookings by day, today first, with time, service, customer name or number, and a link to the conversation. A date picker jumps to a day. Cancelled bookings show as cancelled, and by whom.
-- **FR-10 Salon cancels.** The salon owner can cancel an upcoming booking. The customer gets a WhatsApp message naming the service, date, and time. If WhatsApp is disconnected the booking is still cancelled and the page says the message was not sent.
+- **FR-10 Salon cancels.** The salon owner can cancel an upcoming booking. The customer gets a WhatsApp message naming the service, date, and time. If WhatsApp is disconnected the booking is still cancelled and the page says the message was not sent. The conversation is then handed to the salon (needs reply, reason "booking") and the assistant stays silent for the handoff hours, so it never books again on its own after the salon cancelled.
 - **FR-11 Live and alerts.** New, moved, and cancelled bookings appear without reloading. A booking made, moved, or cancelled by a customer shows a browser notification when the salon owner allowed notifications (004 FR-9).
 - **FR-12 Home.** The salon home shows today's booking count with a link to the Bookings page.
 - **FR-13 Platform owner count.** The platform owner's salon list shows bookings made this month per salon. The platform owner cannot see booking details.
@@ -67,7 +67,7 @@ Customers ask the assistant for appointments every day, and today it can only ha
 - **AC-3** With the salon at 3 and a service limit of 1, two customers cannot book that service at overlapping times; a different service still can.
 - **AC-4** A closed day, a time ending after closing, a time inside the minimum notice, and a day past the days ahead are never offered.
 - **AC-5** "ألغي موعدي" cancels the customer's booking; "أبي أغير موعدي لـ…" moves it. The page updates without reloading.
-- **AC-6** Cancelling from the dashboard sends the customer a WhatsApp message with the service, date, and time.
+- **AC-6** Cancelling from the dashboard sends the customer a WhatsApp message with the service, date, and time. The conversation shows as needing a reply, and the customer's next message gets no reply from the assistant.
 - **AC-7** With booking off, or a service without a duration, a booking request hands off with reason "booking".
 - **AC-8** Two booking attempts for the last place at the same instant (test) leave exactly one booking.
 - **AC-9** The platform owner's list shows each salon's bookings this month; no route gives the platform owner booking details.
@@ -88,3 +88,4 @@ None.
 - 2026-12-16 — Bookings per salon on the platform owner's list (from 004).
 - 2026-12-17 — Gemini was refusing about half its requests as overloaded during the real check. One retry after about 2 seconds on overload, for every reply; and a fixed Arabic confirmation when a booking action succeeded but the reply failed (NFR-4).
 - 2026-12-17 — Start times every 15 minutes, at most 3 upcoming bookings per customer, and a fixed Arabic message when the salon cancels (approved in PR #61).
+- 2026-12-20 — In the real check, after the salon cancelled, the assistant booked the same time again when the customer only wrote «طيب» (6 of 10 in a live check; 4 of 10 with a prompt rule). A salon cancellation now hands the conversation to the salon and silences the assistant for the handoff hours, with no browser notification since the salon just acted.
