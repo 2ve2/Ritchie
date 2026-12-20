@@ -13,7 +13,11 @@ import type { BookingProvider } from "../booking/provider.ts";
 import { bookingTools } from "../booking/tools.ts";
 import type { StoredMessageEvent } from "../whatsapp/manager.ts";
 import type { GenerateReply } from "./gemini.ts";
-import { buildSystemPrompt, toTurns } from "./prompt.ts";
+import {
+	buildSystemPrompt,
+	toTurns,
+	withoutRepeatedWelcome,
+} from "./prompt.ts";
 import { getAssistantSettings, withinMonthlyLimits } from "./settings.ts";
 
 const HOUR = 60 * 60 * 1000;
@@ -251,7 +255,10 @@ export class Responder {
 		// A booking changed but Gemini failed to write the reply: the customer
 		// is still told, in fixed words (spec 005, NFR-4).
 		const reply =
-			generated ??
+			(generated && {
+				...generated,
+				text: withoutRepeatedWelcome(generated.text, turns),
+			}) ??
 			(tools && tools.done.length > 0
 				? { text: bookingNotice(tools.done), handoff: null }
 				: null);

@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { defaultAssistantSettings } from "@ritchie/shared";
-import { buildSystemPrompt, toTurns } from "./prompt.ts";
+import {
+	buildSystemPrompt,
+	toTurns,
+	withoutRepeatedWelcome,
+} from "./prompt.ts";
 
 describe("buildSystemPrompt", () => {
 	test("includes the salon's information and the time in Riyadh", () => {
@@ -76,5 +80,39 @@ describe("toTurns", () => {
 			{ role: "assistant", text: "٨٠ ريال\nومعه سشوار مجاني" },
 			{ role: "customer", text: "تمام" },
 		]);
+	});
+});
+
+describe("withoutRepeatedWelcome", () => {
+	const later = [
+		{ role: "customer" as const, text: "كم سعر القص؟" },
+		{ role: "assistant" as const, text: "80 ريال." },
+		{ role: "customer" as const, text: "ابي احجز" },
+	];
+
+	test("cuts a welcome that opens a later reply", () => {
+		expect(withoutRepeatedWelcome("أهلاً بك، أي يوم يناسبك؟", later)).toBe(
+			"أي يوم يناسبك؟",
+		);
+		expect(withoutRepeatedWelcome("أهلا وسهلا! تم حجز موعدك.", later)).toBe(
+			"تم حجز موعدك.",
+		);
+		expect(withoutRepeatedWelcome("Hi! Which day suits you?", later)).toBe(
+			"Which day suits you?",
+		);
+	});
+
+	test("keeps the first reply's welcome, a returned greeting, and a welcome inside the sentence", () => {
+		const first = [{ role: "customer" as const, text: "مرحبا" }];
+		expect(withoutRepeatedWelcome("أهلاً بك! كيف أساعدك؟", first)).toBe(
+			"أهلاً بك! كيف أساعدك؟",
+		);
+		expect(withoutRepeatedWelcome("وعليكم السلام، 80 ريال.", later)).toBe(
+			"وعليكم السلام، 80 ريال.",
+		);
+		expect(withoutRepeatedWelcome("أهلاً بك دائماً!", later)).toBe(
+			"أهلاً بك دائماً!",
+		);
+		expect(withoutRepeatedWelcome("أهلاً بك!", later)).toBe("أهلاً بك!");
 	});
 });
