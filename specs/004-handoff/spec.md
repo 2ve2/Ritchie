@@ -1,6 +1,6 @@
 # 004 — Handoff and conversations
 
-- **Status:** Approved
+- **Status:** Done
 - **Owner approval:** 2026-12-16 (PR #52)
 - **Depends on:** 003
 

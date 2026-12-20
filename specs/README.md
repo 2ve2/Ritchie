@@ -35,7 +35,7 @@ Branch + PR     one PR per issue, "Closes #N", rebase-merged into main
 | 000 | [Foundation](000-foundation/spec.md) | Done |
 | 001 | [Salon accounts and login](001-salon-accounts/spec.md) | Done |
 | 002 | [WhatsApp connection](002-whatsapp/spec.md) | Done |
-| 003 | [Assistant replies](003-assistant/spec.md) | Approved, in progress |
-| 004 | [Handoff and conversations](004-handoff/spec.md) | Approved, in progress |
-| 005 | [Booking](005-booking/spec.md) | Approved, in progress |
-| 006 | [Reminders](006-reminders/spec.md) | Approved, in progress |
+| 003 | [Assistant replies](003-assistant/spec.md) | Done |
+| 004 | [Handoff and conversations](004-handoff/spec.md) | Done |
+| 005 | [Booking](005-booking/spec.md) | Done |
+| 006 | [Reminders](006-reminders/spec.md) | Done |

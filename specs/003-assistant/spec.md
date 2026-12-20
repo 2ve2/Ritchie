@@ -1,6 +1,6 @@
 # 003 — Assistant replies
 
-- **Status:** Approved
+- **Status:** Done
 - **Owner approval:** 2026-12-16 (PR #43)
 - **Depends on:** 002
 

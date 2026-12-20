@@ -1,6 +1,6 @@
 # 006 — Reminders
 
-- **Status:** Approved
+- **Status:** Done
 - **Owner approval:** 2026-12-17 (PR #70)
 - **Depends on:** 005
 
