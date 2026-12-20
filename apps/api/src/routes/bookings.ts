@@ -1,3 +1,4 @@
+import type { Db } from "@ritchie/db";
 import {
 	addDays,
 	apiError,
@@ -10,6 +11,7 @@ import {
 import { Hono } from "hono";
 import { validator } from "hono/validator";
 import { z } from "zod";
+import { holdForSalon } from "../assistant/conversations.ts";
 import type { AuthEnv } from "../auth/middleware.ts";
 import { salonCancelNotice } from "../booking/messages.ts";
 import type { Booking, BookingProvider } from "../booking/provider.ts";
@@ -45,11 +47,13 @@ const listQuery = validator("query", (value, c) => {
  * without the booking permission gets 404 everywhere here.
  */
 export function bookingRoutes({
+	db,
 	now,
 	bookings,
 	whatsapp,
 	events,
 }: {
+	db: Db;
 	now: () => Date;
 	bookings: BookingProvider;
 	whatsapp: WhatsAppPort;
@@ -82,6 +86,12 @@ export function bookingRoutes({
 			);
 			if (!result.ok) return c.json(notFound, 404);
 			const booking = result.value;
+
+			// The assistant must not book again on its own: the salon takes the
+			// conversation, before the customer can answer the notice (FR-10).
+			const held = await holdForSalon(db, salonId, booking.customerJid, now());
+			if (held)
+				events.publish(salonId, { type: "conversation", conversationId: held });
 
 			// The customer is told on WhatsApp (FR-10). Sending waits in the
 			// salon's queue, so it runs after the response; the page only needs
