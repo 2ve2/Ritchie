@@ -65,6 +65,7 @@ export class Responder {
 	readonly #bookings: BookingProvider | undefined;
 	readonly #timers = new Map<string, ReturnType<typeof setTimeout>>();
 	readonly #running = new Map<string, Promise<void>>();
+	readonly #pausing = new Set<Promise<void>>();
 	readonly #again = new Set<string>();
 
 	constructor({
@@ -93,7 +94,7 @@ export class Responder {
 	onMessage(event: StoredMessageEvent): void {
 		if (event.author === "salon") {
 			this.#cancel(event.conversationId);
-			void this.#pause(event)
+			const pausing = this.#pause(event)
 				.then(() =>
 					this.#events.publish(event.salonId, {
 						type: "conversation",
@@ -102,7 +103,9 @@ export class Responder {
 				)
 				.catch((error) =>
 					logFailure("could not pause the conversation", event.salonId, error),
-				);
+				)
+				.finally(() => this.#pausing.delete(pausing));
+			this.#pausing.add(pausing);
 			return;
 		}
 		this.#cancel(event.conversationId);
@@ -115,10 +118,14 @@ export class Responder {
 		);
 	}
 
-	/** Resolves once no reply is waiting or in progress. For tests and shutdown. */
+	/** Resolves once no reply or pause is waiting or in progress. For tests and shutdown. */
 	async idle(): Promise<void> {
-		while (this.#timers.size > 0 || this.#running.size > 0) {
-			await Promise.all([...this.#running.values()]);
+		while (
+			this.#timers.size > 0 ||
+			this.#running.size > 0 ||
+			this.#pausing.size > 0
+		) {
+			await Promise.all([...this.#running.values(), ...this.#pausing]);
 			if (this.#timers.size > 0) await Bun.sleep(this.#quietMs);
 		}
 	}
